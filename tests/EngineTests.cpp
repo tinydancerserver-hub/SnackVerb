@@ -37,10 +37,14 @@ TEST_CASE ("Impulse response has a sane onset and decays", "[engine][ir]")
 
 TEST_CASE ("Measured RT60 tracks the Decay control", "[engine][ir]")
 {
-    auto decay = GENERATE (1.0f, 2.5f, 5.0f);
+    auto decay = GENERATE (0.5f, 1.0f, 2.5f, 5.0f, 10.0f);
     auto quality = GENERATE (dsp::Quality::high, dsp::Quality::eco);
+    auto modulation = GENERATE (0.0f, 0.25f, 1.0f);
+    auto size = GENERATE (0.2f, 0.55f, 1.0f);
     auto p = wetOnly();
     p.quality = quality;
+    p.modulation = modulation;
+    p.size = size;
     p.decaySeconds = decay;
     p.damping = 0.0f;
     p.preDelayMs = 0.0f;
@@ -49,7 +53,8 @@ TEST_CASE ("Measured RT60 tracks the Decay control", "[engine][ir]")
 
     const auto out = render (p, impulse (seconds (decay * 2.0)));
 
-    // Schroeder backward integration, then fit the -5 dB to -35 dB range (T30).
+    // Schroeder backward integration, then a least-squares line through the
+    // -5 dB to -35 dB part of the energy decay curve (T30, as in ISO 3382).
     std::vector<double> edc (out.size());
     double acc = 0.0;
     for (auto i = out.size(); i-- > 0;)
@@ -57,23 +62,27 @@ TEST_CASE ("Measured RT60 tracks the Decay control", "[engine][ir]")
         acc += double (out.l[i]) * out.l[i] + double (out.r[i]) * out.r[i];
         edc[i] = acc;
     }
-    std::size_t t5 = 0, t35 = 0;
+    double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0, count = 0.0;
     for (std::size_t i = 0; i < edc.size(); ++i)
     {
         const auto db = toDb (edc[i] / edc[0]);
-        if (t5 == 0 && db < -5.0)
-            t5 = i;
         if (db < -35.0)
-        {
-            t35 = i;
             break;
-        }
+        if (db > -5.0)
+            continue;
+        const auto t = double (i) / fs;
+        sx += t;
+        sy += db;
+        sxx += t * t;
+        sxy += t * db;
+        count += 1.0;
     }
-    REQUIRE (t35 > t5);
-    const auto rt60 = 2.0 * double (t35 - t5) / fs;
-    INFO ("decay " << decay << " s, measured RT60 " << rt60 << " s");
-    CHECK (rt60 > decay * 0.75);
-    CHECK (rt60 < decay * 1.25);
+    REQUIRE (count > 100.0);
+    const auto slope = (count * sxy - sx * sy) / (count * sxx - sx * sx); // dB per second
+    const auto rt60 = -60.0 / slope;
+    INFO ("decay " << decay << " s, size " << size << ", mod " << modulation << ", measured RT60 " << rt60 << " s");
+    CHECK (rt60 > decay * 0.95);
+    CHECK (rt60 < decay * 1.05);
 }
 
 TEST_CASE ("Longer decay gives a longer tail", "[engine][ir]")

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Reverse Hit" category="Reverse" version="1" order="4">
+  <Param id="mix" value="50"/>
+  <Param id="predelay" value="0"/>
+  <Param id="size" value="60"/>
+  <Param id="decay" value="2.5"/>
+  <Param id="damping" value="30"/>
+  <Param id="lowcut" value="200"/>
+  <Param id="highcut" value="12000"/>
+  <Param id="width" value="110"/>
+  <Param id="modulation" value="20"/>
+  <Param id="reversemode" value="2"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="1"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="1"/>
+</SnackVerbPreset>

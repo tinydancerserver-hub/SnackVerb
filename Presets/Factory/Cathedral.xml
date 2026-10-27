@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Cathedral" category="Spaces" version="1" order="5">
+  <Param id="mix" value="35"/>
+  <Param id="predelay" value="40"/>
+  <Param id="size" value="100"/>
+  <Param id="decay" value="9"/>
+  <Param id="damping" value="45"/>
+  <Param id="lowcut" value="60"/>
+  <Param id="highcut" value="8000"/>
+  <Param id="width" value="130"/>
+  <Param id="modulation" value="35"/>
+  <Param id="reversemode" value="0"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="1"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="1"/>
+</SnackVerbPreset>

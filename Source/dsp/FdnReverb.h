@@ -59,6 +59,7 @@ public:
     {
         std::fill (storage.begin(), storage.end(), 0.0f);
         std::fill (std::begin (lp), std::end (lp), 0.0f);
+        std::fill (std::begin (apState), std::end (apState), 0.0f);
         writePos = 0;
         sizeSmoother.reset (sizeSmoother.getTarget());
         decaySmoother.reset (decaySmoother.getTarget());
@@ -127,8 +128,10 @@ private:
     void updateBlockCoefficients() noexcept
     {
         const auto rt60 = decaySmoother.get();
-        const auto fc = 20000.0f * std::pow (1200.0f / 20000.0f, dampingSmoother.get());
-        dampCoeff = 1.0f - std::exp (-kTwoPi * std::min (fc, 0.45f * static_cast<float> (fs)) / static_cast<float> (fs));
+        // Damping 0 must be a flat (a = 1) loop filter, otherwise high frequencies
+        // decay faster than the Decay control says even with damping off.
+        const auto aMin = 1.0f - std::exp (-kTwoPi * 1200.0f / static_cast<float> (fs));
+        dampCoeff = 1.0f - (1.0f - aMin) * std::sqrt (dampingSmoother.get());
         const auto scale = sizeSmoother.get();
         for (int i = 0; i < numLines; ++i)
         {
@@ -184,12 +187,13 @@ private:
         for (std::size_t i = 0; i < N; ++i)
             lines[i] = storage.data() + static_cast<std::size_t> (i) * bufferSize;
 
-        float len[N], g[N], st[N];
+        float len[N], g[N], st[N], ap[N];
         for (std::size_t i = 0; i < N; ++i)
         {
             len[i] = currentLength[i];
             g[i] = gain[i];
             st[i] = lp[i];
+            ap[i] = apState[i];
         }
         const auto a = dampCoeff;
 
@@ -201,17 +205,23 @@ private:
                 float y;
                 if constexpr (Interpolate)
                 {
+                    // First-order allpass interpolation: unlike linear interpolation it
+                    // has a flat magnitude response, so modulation does not shorten the
+                    // high-frequency decay. The fractional part is kept in [0.5, 1.5)
+                    // so the allpass coefficient stays within (-0.2, 0.34].
                     len[i] += lengthInc[i];
-                    const auto di = static_cast<std::size_t> (len[i]);
+                    const auto di = static_cast<std::size_t> (len[i] - 0.5f);
                     const auto frac = len[i] - static_cast<float> (di);
+                    const auto eta = (1.0f - frac) / (1.0f + frac);
                     const auto r0 = (writePos - di) & mask;
                     const auto r1 = (r0 - 1) & mask;
-                    y = lines[i][r0] + frac * (lines[i][r1] - lines[i][r0]);
+                    y = eta * lines[i][r0] + lines[i][r1] - eta * ap[i];
                 }
                 else
                 {
                     y = lines[i][(writePos - static_cast<std::size_t> (len[i])) & mask];
                 }
+                ap[i] = y;
                 st[i] += a * (y - st[i]);
                 v[i] = st[i] * g[i];
             }
@@ -240,6 +250,7 @@ private:
         {
             currentLength[i] = lengthEnd[i];
             lp[i] = st[i];
+            apState[i] = ap[i];
         }
     }
 
@@ -252,7 +263,7 @@ private:
     bool coefficientsValid = false;
     float dampCoeff = 0.5f;
     float gain[kMaxLines] {}, lp[kMaxLines] {}, currentLength[kMaxLines] {}, lengthInc[kMaxLines] {},
-        lengthEnd[kMaxLines] {}, lfoPhase[kMaxLines] {}, lfoInc[kMaxLines] {};
+        lengthEnd[kMaxLines] {}, apState[kMaxLines] {}, lfoPhase[kMaxLines] {}, lfoInc[kMaxLines] {};
     BlockSmoother modDepthSmoother;
     float modDepth = 0.0f, maxModDepth = 0.0f;
 };

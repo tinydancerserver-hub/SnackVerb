@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(SnackVerb VERSION 0.2.0 LANGUAGES C CXX)
+project(SnackVerb VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,14 @@ juce_add_plugin(SnackVerb
     COPY_PLUGIN_AFTER_BUILD ${SNACKVERB_COPY_AFTER_BUILD}
 )
 
+file(GLOB SNACKVERB_FACTORY_PRESETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/Presets/Factory/*.xml)
+juce_add_binary_data(SnackVerbPresetData
+    HEADER_NAME BinaryData.h
+    NAMESPACE BinaryData
+    SOURCES ${SNACKVERB_FACTORY_PRESETS}
+)
+set_target_properties(SnackVerbPresetData PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Shared between the plug-in and the test/benchmark executables.
 add_library(SnackVerbShared INTERFACE)
 target_include_directories(SnackVerbShared INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/Source)
@@ -53,6 +61,7 @@ target_compile_definitions(SnackVerbShared INTERFACE
     JUCE_DISPLAY_SPLASH_SCREEN=0
 )
 target_link_libraries(SnackVerbShared INTERFACE
+    SnackVerbPresetData
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_dsp
@@ -64,9 +73,12 @@ target_sources(SnackVerb PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/Parameters.cpp
+    Source/presets/PresetManager.cpp
     Source/dsp/SnackVerbEngine.cpp
 )
 target_link_libraries(SnackVerb PRIVATE SnackVerbShared juce::juce_recommended_warning_flags)
+
+configure_file(installer/version.iss.in ${CMAKE_BINARY_DIR}/installer/version.iss @ONLY)
 
 if (SNACKVERB_BUILD_TESTS)
     enable_testing()

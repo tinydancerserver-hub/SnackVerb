@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Vocal Space" category="Vocals" version="1" order="6">
+  <Param id="mix" value="20"/>
+  <Param id="predelay" value="30"/>
+  <Param id="size" value="50"/>
+  <Param id="decay" value="1.6"/>
+  <Param id="damping" value="55"/>
+  <Param id="lowcut" value="250"/>
+  <Param id="highcut" value="8500"/>
+  <Param id="width" value="100"/>
+  <Param id="modulation" value="25"/>
+  <Param id="reversemode" value="0"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="1"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="1"/>
+</SnackVerbPreset>

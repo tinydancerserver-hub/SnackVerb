@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Drum Room" category="Drums" version="1" order="7">
+  <Param id="mix" value="18"/>
+  <Param id="predelay" value="2"/>
+  <Param id="size" value="25"/>
+  <Param id="decay" value="0.6"/>
+  <Param id="damping" value="60"/>
+  <Param id="lowcut" value="180"/>
+  <Param id="highcut" value="7000"/>
+  <Param id="width" value="100"/>
+  <Param id="modulation" value="10"/>
+  <Param id="reversemode" value="0"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="1"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="1"/>
+</SnackVerbPreset>

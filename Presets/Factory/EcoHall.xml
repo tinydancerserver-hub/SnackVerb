@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Eco Hall" category="Low CPU" version="1" order="10">
+  <Param id="mix" value="30"/>
+  <Param id="predelay" value="24"/>
+  <Param id="size" value="70"/>
+  <Param id="decay" value="3"/>
+  <Param id="damping" value="45"/>
+  <Param id="lowcut" value="80"/>
+  <Param id="highcut" value="10000"/>
+  <Param id="width" value="110"/>
+  <Param id="modulation" value="0"/>
+  <Param id="reversemode" value="0"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="1"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="0"/>
+</SnackVerbPreset>

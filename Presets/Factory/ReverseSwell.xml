@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Reverse Swell" category="Reverse" version="1" order="3">
+  <Param id="mix" value="40"/>
+  <Param id="predelay" value="0"/>
+  <Param id="size" value="75"/>
+  <Param id="decay" value="4"/>
+  <Param id="damping" value="35"/>
+  <Param id="lowcut" value="120"/>
+  <Param id="highcut" value="10000"/>
+  <Param id="width" value="120"/>
+  <Param id="modulation" value="35"/>
+  <Param id="reversemode" value="1"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="2"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="1"/>
+</SnackVerbPreset>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Room" category="Spaces" version="1" order="1">
+  <Param id="mix" value="22"/>
+  <Param id="predelay" value="6"/>
+  <Param id="size" value="30"/>
+  <Param id="decay" value="0.9"/>
+  <Param id="damping" value="50"/>
+  <Param id="lowcut" value="120"/>
+  <Param id="highcut" value="9000"/>
+  <Param id="width" value="90"/>
+  <Param id="modulation" value="15"/>
+  <Param id="reversemode" value="0"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="1"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="1"/>
+</SnackVerbPreset>

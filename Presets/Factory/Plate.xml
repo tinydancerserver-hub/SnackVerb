@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<SnackVerbPreset name="Plate" category="Spaces" version="1" order="2">
+  <Param id="mix" value="28"/>
+  <Param id="predelay" value="0"/>
+  <Param id="size" value="45"/>
+  <Param id="decay" value="2"/>
+  <Param id="damping" value="15"/>
+  <Param id="lowcut" value="150"/>
+  <Param id="highcut" value="14000"/>
+  <Param id="width" value="120"/>
+  <Param id="modulation" value="40"/>
+  <Param id="reversemode" value="0"/>
+  <Param id="reversesync" value="1"/>
+  <Param id="reversedivision" value="1"/>
+  <Param id="reversewindowms" value="500"/>
+  <Param id="quality" value="1"/>
+</SnackVerbPreset>

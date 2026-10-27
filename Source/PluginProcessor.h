@@ -2,6 +2,7 @@
 
 #include "Parameters.h"
 #include "dsp/SnackVerbEngine.h"
+#include "presets/PresetManager.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -38,6 +39,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return apvts; }
+    snackverb::PresetManager& getPresetManager() noexcept { return presets; }
     bool isEngineIdle() const noexcept { return engine.isIdle(); }
 
     static constexpr const char* stateTag = "SnackVerbState";
@@ -47,6 +49,7 @@ private:
     snackverb::dsp::EngineParameters readParameters() const noexcept;
 
     juce::AudioProcessorValueTreeState apvts;
+    snackverb::PresetManager presets { apvts };
     snackverb::dsp::SnackVerbEngine engine;
 
     struct RawParams
