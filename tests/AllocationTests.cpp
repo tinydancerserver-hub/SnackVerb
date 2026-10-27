@@ -64,3 +64,39 @@ TEST_CASE ("processBlock performs no heap allocations", "[processor][cpu]")
     }
     CHECK (allocationCount.load() == 0);
 }
+
+TEST_CASE ("Reverse modes and window changes perform no heap allocations", "[processor][cpu][reverse]")
+{
+    juce::ScopedJuceInitialiser_GUI init;
+    SnackVerbProcessor proc;
+    proc.prepareToPlay (48000.0, 128);
+
+    juce::AudioBuffer<float> buffer (2, 128);
+    juce::MidiBuffer midi;
+    juce::Random rng (2);
+    auto set = [&proc] (const char* id, float plain) {
+        auto* param = proc.getValueTreeState().getParameter (id);
+        param->setValueNotifyingHost (param->convertTo0to1 (plain));
+    };
+
+    allocationCount = 0;
+    for (int block = 0; block < 6000; ++block)
+    {
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < 128; ++i)
+                buffer.setSample (ch, i, (block % 400) < 20 ? rng.nextFloat() - 0.5f : 0.0f);
+
+        if (block % 300 == 0)
+        {
+            set (snackverb::params::reverseMode, float ((block / 300) % 3));
+            set (snackverb::params::reverseSync, (block / 900) % 2 == 0 ? 1.0f : 0.0f);
+            set (snackverb::params::reverseDivision, float (rng.nextInt (4)));
+            set (snackverb::params::reverseWindowMs, 50.0f + 1950.0f * rng.nextFloat());
+        }
+
+        trackAllocations = true;
+        proc.processBlock (buffer, midi);
+        trackAllocations = false;
+    }
+    CHECK (allocationCount.load() == 0);
+}

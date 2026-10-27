@@ -2,11 +2,11 @@
 
 A CPU-light stereo reverb plug-in (VST3) from The Snack Pack, built for Ableton Live on Windows. It's written in C++20 with JUCE 8.
 
-**Status:** milestones 1 and 2 are done: the project scaffold and the reverb core. The reverse modes (Swell and True Reverse) are already wired in as parameters but don't change the sound yet. The rack-style GUI is still to come, so for now the plug-in uses JUCE's generic parameter editor.
+**Status:** milestones 1–3 are done: the project scaffold, the reverb core, and the reverse modes (Swell and True Reverse). The rack-style GUI is still to come, so for now the plug-in uses JUCE's generic parameter editor.
 
 ## What's inside
 
-Signal path: input → pre-delay → low/high cut → early reflections → 8-line modulated FDN late tail → reverse stage (hook) → stereo width → equal-power dry/wet mix.
+Signal path: input → pre-delay → low/high cut → early reflections → 8-line modulated FDN late tail → reverse stage → stereo width → equal-power dry/wet mix.
 
 | Control | Range |
 | --- | --- |
@@ -19,9 +19,15 @@ Signal path: input → pre-delay → low/high cut → early reflections → 8-li
 | High cut | 1–20 kHz |
 | Width | 0–150 % |
 | Modulation | 0–100 % |
-| Reverse mode | Off / Swell / True Reverse (not active yet) |
+| Reverse mode | Off / Swell / True Reverse |
 | Reverse window | 1/8, 1/4, 1/2, 1 bar (sync) or 50–2000 ms |
 | Quality | Eco (4 lines, no modulation, 4 early taps) / High (8 lines, modulated, 8 taps) |
+
+### Reverse modes
+
+- **Swell** adds no latency. When the dry input has a hit, the reverb tail is ducked over 10 ms and then swells back up along a reversed-decay curve. The Reverse window sets the rise time.
+- **True Reverse** records the reverb tail in windows that overlap by 50 %, and plays each window backwards with a Hann crossfade. The windows' gains always sum to 1, and every window starts and ends at zero gain, so there are no clicks at the boundaries. The plug-in reports a latency of one window and delays the dry signal by the same amount, so Ableton's delay compensation keeps the dry hit on the grid. A reversed swell then lands within one window either side of the hit.
+- **Latency stays fixed during playback.** In sync mode, a tempo change while the transport is running doesn't change the window or the latency. The new tempo is picked up when the transport stops, or right away if you change a reverse control. Changing the mode or window gives a short 5 ms fade out and back in instead of a click. The longest window is 4 s (1 bar at 60 BPM).
 
 How it keeps CPU low:
 
@@ -39,11 +45,12 @@ Source/
   PluginEditor.*          Placeholder editor (generic parameter UI)
   Parameters.*            Parameter IDs and layout (IDs are part of the saved state)
   dsp/                    JUCE-free DSP: PreDelay, Svf, EarlyReflections, FdnReverb,
-                          ReverseStage (milestone 3 hook), SnackVerbEngine (full chain)
+                          SwellEnvelope, ReverseEngine, ReverseStage, SnackVerbEngine (full chain)
 tests/
   EngineTests.cpp         Stability, impulse response, RT60, filters, idle detection
   ProcessorTests.cpp      Parameters, state round-trip, mono/stereo/odd block sizes
-  AllocationTests.cpp     No heap allocations in processBlock
+  ReverseTests.cpp        Latency, reversed-tail shape, swell envelope, click checks
+  AllocationTests.cpp     No heap allocations in processBlock (all modes)
   Benchmark.cpp           Per-instance CPU cost at 48 kHz / 128 samples
 .github/workflows/        CI: Windows x64 VST3 build + tests + pluginval, Linux build + tests
 ```

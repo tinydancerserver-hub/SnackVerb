@@ -35,6 +35,7 @@ class SnackVerbEngine
 public:
     static constexpr float kMaxPreDelayMs = 250.0f;
     static constexpr float kSilenceThreshold = 3.1623e-5f; // -90 dBFS
+    static constexpr double kTransitionSeconds = 0.005;    // fade used when the reverse configuration changes
 
     void prepare (double sampleRate, int maxBlockSize);
     void reset();
@@ -66,11 +67,12 @@ private:
     FdnReverb fdn;
     ReverseStage reverse;
 
-    LinearRamp dryGain, wetGain, widthRamp;
+    LinearRamp dryGain, wetGain, widthRamp, transitionGain;
+    bool fadingOut = false;
 
     std::vector<float> wetL, wetR, erL, erR, lateL, lateR;
 
     bool idle = false;
-    std::size_t silentSamples = 0;
+    std::size_t silentSamples = 0, wetSilentSamples = 0;
 };
 } // namespace snackverb::dsp

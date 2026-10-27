@@ -109,7 +109,7 @@ TEST_CASE ("Processor handles stereo, mono and oversized blocks without NaNs", "
     }
 }
 
-TEST_CASE ("Reports zero latency and a tail while reverse is not implemented", "[processor]")
+TEST_CASE ("Off mode reports zero latency and a tail", "[processor]")
 {
     JuceScope juce;
     SnackVerbProcessor proc;

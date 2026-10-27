@@ -90,7 +90,18 @@ int main (int argc, char** argv)
               set (pr, p::modulation, 100.0f);
           }, false },
         { "Eco, defaults", [] (SnackVerbProcessor& pr) { set (pr, p::quality, 0.0f); }, false },
+        { "High, Swell (1/4 @ 120 BPM)", [] (SnackVerbProcessor& pr) { set (pr, p::reverseMode, 1.0f); }, false },
+        { "High, True Reverse (1/4 @ 120 BPM)", [] (SnackVerbProcessor& pr) { set (pr, p::reverseMode, 2.0f); }, false },
+        { "High, True Reverse (1 bar @ 120 BPM)", [] (SnackVerbProcessor& pr) {
+              set (pr, p::reverseMode, 2.0f);
+              set (pr, p::reverseDivision, 3.0f);
+          }, false },
+        { "Eco, True Reverse (1/4 @ 120 BPM)", [] (SnackVerbProcessor& pr) {
+              set (pr, p::quality, 0.0f);
+              set (pr, p::reverseMode, 2.0f);
+          }, false },
         { "High, silent input (idle)", [] (SnackVerbProcessor&) {}, true },
+        { "High, True Reverse, silent input (idle)", [] (SnackVerbProcessor& pr) { set (pr, p::reverseMode, 2.0f); }, true },
     };
 
     std::printf ("SnackVerb CPU benchmark: %.0f Hz, %d-sample blocks, stereo, %.0f s of audio per case\n",

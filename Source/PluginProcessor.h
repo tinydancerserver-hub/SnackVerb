@@ -70,6 +70,7 @@ private:
     std::vector<float> monoScratch = std::vector<float> (512, 0.0f);
     std::atomic<double> tailSeconds { 5.0 };
     double hostBpm = 120.0;
+    bool hostPlaying = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SnackVerbProcessor)
 };

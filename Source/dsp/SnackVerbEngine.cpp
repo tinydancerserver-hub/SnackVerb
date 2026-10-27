@@ -38,10 +38,12 @@ void SnackVerbEngine::prepare (double sampleRate, int maxBlockSize)
     const auto rampSamples = static_cast<int> (0.02 * fs);
     for (auto* r : { &dryGain, &wetGain, &widthRamp })
         r->setRampLength (rampSamples);
+    transitionGain.setRampLength (static_cast<int> (kTransitionSeconds * fs));
 
     activeQuality = params.quality;
     applyQuality (activeQuality);
     setParameters (params);
+    reverse.commitPending();
     reset();
 }
 
@@ -62,8 +64,13 @@ void SnackVerbEngine::reset()
     dryGain.reset (dryGain.getTarget());
     wetGain.reset (wetGain.getTarget());
     widthRamp.reset (widthRamp.getTarget());
+    if (reverse.hasPendingChange())
+        reverse.commitPending();
+    transitionGain.reset (1.0f);
+    fadingOut = false;
     idle = false;
     silentSamples = 0;
+    wetSilentSamples = 0;
 }
 
 void SnackVerbEngine::applyQuality (Quality q)
@@ -102,8 +109,12 @@ void SnackVerbEngine::setParameters (const EngineParameters& p) noexcept
 
 double SnackVerbEngine::getTailLengthSeconds() const noexcept
 {
-    // RT60 is the time to -60 dB; the idle threshold is -90 dB.
-    return 1.5 * params.decaySeconds + params.preDelayMs * 0.001 + 0.15;
+    // RT60 is the time to -60 dB; the idle threshold is -90 dB. True Reverse can
+    // hold audio for up to two windows.
+    const auto reverseSeconds = reverse.getActiveMode() == ReverseMode::trueReverse
+                                    ? 2.0 * reverse.getActiveWindowSamples() / fs
+                                    : 0.0;
+    return 1.5 * params.decaySeconds + params.preDelayMs * 0.001 + 0.15 + reverseSeconds;
 }
 
 void SnackVerbEngine::updateFilters (int n) noexcept
@@ -141,8 +152,22 @@ void SnackVerbEngine::processChunk (float* left, float* right, int n) noexcept
         silentSamples += static_cast<std::size_t> (n);
     }
 
+    if (reverse.hasPendingChange() && ! fadingOut)
+    {
+        if (idle)
+        {
+            reverse.commitPending();
+        }
+        else
+        {
+            fadingOut = true;
+            transitionGain.setTarget (0.0f);
+        }
+    }
+
     if (idle)
     {
+        reverse.delayDry (left, right, n);
         for (int i = 0; i < n; ++i)
         {
             const auto d = dryGain.next();
@@ -176,9 +201,13 @@ void SnackVerbEngine::processChunk (float* left, float* right, int n) noexcept
         wr[i] = kEarlyLevel * erR[static_cast<std::size_t> (i)] + lateR[static_cast<std::size_t> (i)];
     }
 
-    reverse.process (wl, wr, n);
+    if (blockPeak (wl, wr, n) < kSilenceThreshold)
+        wetSilentSamples += static_cast<std::size_t> (n);
+    else
+        wetSilentSamples = 0;
 
-    const auto wetPeak = blockPeak (wl, wr, n);
+    reverse.process (wl, wr, left, right, n);
+    reverse.delayDry (left, right, n);
 
     for (int i = 0; i < n; ++i)
     {
@@ -187,14 +216,25 @@ void SnackVerbEngine::processChunk (float* left, float* right, int n) noexcept
         const auto side = 0.5f * (wl[i] - wr[i]) * w;
         const auto d = dryGain.next();
         const auto g = wetGain.next();
-        left[i] = d * left[i] + g * (mid + side);
-        right[i] = d * right[i] + g * (mid - side);
+        const auto t = transitionGain.next();
+        left[i] = t * (d * left[i] + g * (mid + side));
+        right[i] = t * (d * right[i] + g * (mid - side));
     }
 
-    // Input has been silent long enough to have cleared the pre-delay and
-    // early-reflection lines, and the tail has decayed below -90 dBFS.
-    const auto flushSamples = static_cast<std::size_t> (preDelay.getDelaySamples()) + early.getMaxTapSamples();
-    if (silentSamples > flushSamples && wetPeak < kSilenceThreshold && ! reverse.isActive())
+    if (fadingOut && ! transitionGain.isRamping())
+    {
+        reverse.commitPending();
+        fadingOut = false;
+        transitionGain.setTarget (1.0f);
+    }
+
+    // Input has been silent long enough to have cleared the pre-delay, early
+    // reflections and dry latency line, and the tail has been below -90 dBFS for
+    // as long as the reverse stage can still be replaying it.
+    const auto latency = static_cast<std::size_t> (reverse.getLatencySamples());
+    const auto flushSamples = static_cast<std::size_t> (preDelay.getDelaySamples()) + early.getMaxTapSamples() + latency;
+    const auto wetHold = static_cast<std::size_t> (n) + 2 * latency;
+    if (silentSamples > flushSamples && wetSilentSamples >= wetHold && ! fadingOut)
         idle = true;
 }
 } // namespace snackverb::dsp

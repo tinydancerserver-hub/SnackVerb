@@ -51,6 +51,7 @@ snackverb::dsp::EngineParameters SnackVerbProcessor::readParameters() const noex
     e.reverse.division = juce::jlimit (0, 3, juce::roundToInt (raw.reverseDivision->load (relaxed)));
     e.reverse.windowMs = raw.reverseWindowMs->load (relaxed);
     e.reverse.bpm = hostBpm;
+    e.reverse.hostPlaying = hostPlaying;
     return e;
 }
 
@@ -89,10 +90,14 @@ void SnackVerbProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     if (numOut == 0 || n == 0)
         return;
 
+    hostPlaying = false;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
+        {
             if (auto bpm = pos->getBpm())
                 hostBpm = *bpm;
+            hostPlaying = pos->getIsPlaying();
+        }
 
     engine.setParameters (readParameters());
 
