@@ -10,6 +10,19 @@ npm install
 npm run dev        # http://localhost:47321
 ```
 
+### Run it on Windows
+
+Install [Node.js](https://nodejs.org/) 20 or newer (LTS) and [Git](https://git-scm.com/download/win), then in PowerShell or Command Prompt:
+
+```powershell
+git clone <this-repo-url> snackverb
+cd snackverb\mockup
+npm install
+npm run dev
+```
+
+Open http://localhost:47321 in your browser. Press `Ctrl+C` in the terminal to stop the server.
+
 Open `?preset=Reverse%20Hit` (or any factory preset name) to start on a specific preset.
 
 ## What is in it
