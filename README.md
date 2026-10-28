@@ -2,7 +2,7 @@
 
 A CPU-light stereo reverb plug-in (VST3) from The Snack Pack, built for Ableton Live on Windows. It's written in C++20 with JUCE 8.
 
-**Status:** milestones 1–3 are done: the project scaffold, the reverb core, and the reverse modes (Swell and True Reverse). Factory presets, a preset manager and a Windows installer are in place too. The rack-style GUI is still to come, so for now the plug-in uses JUCE's generic parameter editor.
+**Status:** milestones 1–4 are done: the project scaffold, the reverb core, the reverse modes (Swell and True Reverse), and the rack-style editor ported from the approved mockup. Factory presets, a preset manager and a Windows installer are in place too. The reverse modes are marked **experimental**: they work, but may still be retuned.
 
 ## What's inside
 
@@ -19,15 +19,31 @@ Signal path: input → pre-delay → low/high cut → early reflections → 8-li
 | High cut | 1–20 kHz |
 | Width | 0–150 % |
 | Modulation | 0–100 % |
-| Reverse mode | Off / Swell / True Reverse |
+| Reverse mode (experimental) | Off / Swell / True Reverse |
 | Reverse window | 1/8, 1/4, 1/2, 1 bar (sync) or 50–2000 ms |
 | Quality | Eco (4 lines, no modulation, 4 early taps) / High (8 lines, modulated, 8 taps) |
 
-### Reverse modes
+### Reverse modes (experimental)
+
+Both reverse modes carry an EXPERIMENTAL badge in the editor, and the host sees the parameter as "Reverse Mode (Experimental)" with choices "Swell (Experimental)" and "True Reverse (Experimental)". The parameter ID and values are unchanged, so existing sessions and presets still load.
 
 - **Swell** adds no latency. When the dry input has a hit, the reverb tail is ducked over 10 ms and then swells back up along a reversed-decay curve. The Reverse window sets the rise time.
 - **True Reverse** records the reverb tail in windows that overlap by 50 %, and plays each window backwards with a Hann crossfade. The windows' gains always sum to 1, and every window starts and ends at zero gain, so there are no clicks at the boundaries. The plug-in reports a latency of one window and delays the dry signal by the same amount, so Ableton's delay compensation keeps the dry hit on the grid. A reversed swell then lands within one window either side of the hit.
 - **Latency stays fixed during playback.** In sync mode, a tempo change while the transport is running doesn't change the window or the latency. The new tempo is picked up when the transport stops, or right away if you change a reverse control. Changing the mode or window gives a short 5 ms fade out and back in instead of a click. The longest window is 4 s (1 bar at 60 BPM).
+
+### Editor
+
+The editor is a port of the browser mockup: a 960 × 600 rack unit with silver ears, a live display, and Main, Tone and Reverse panels.
+
+- **Knobs:** drag up or right to increase (220 px covers the full range). Hold Shift for fine control (2000 px), double-click to reset to the default, or use the scroll wheel. A value bubble shows while dragging, and every control has a tooltip.
+- **Preset bar:** ◀ and ▶ step through factory and then user presets. Click the name for a menu of all presets. A red `*` means the settings have changed since the preset was loaded or saved. **Save** writes a user preset to `Documents\SnackVerb\Presets`. **Load** opens a browser with factory and user columns, a ✕ to delete user presets, and **Import .xml…** to copy a preset file in.
+- **Display:** the tail envelope on a 60 dB scale, so the slope reads as RT60. It shows the pre-delay gap, early reflections, damping (dashed trace), width and modulation, plus a wet output meter driven by the real output level. It swells in Swell mode and flips around the dry hit in True Reverse, with the window marked.
+- **Reverse panel:** mode, window (1/8, 1/4, 1/2, 1 Bar or MS), the Window knob (active in MS mode), and the latency the plug-in reports to the host.
+- **Size:** drag the bottom-right corner, or right-click the faceplate and pick 100, 125, 150 or 200 %. The size is saved with the session.
+
+Editor CPU: the display repaints at 30 Hz, drops to 10 Hz once nothing has played or changed for 2 s, and stops completely while the editor is hidden or minimised. The faceplate and the display's grid and glass layers are cached as images. The benchmark below prints the per-frame cost of the display.
+
+Fonts and logo are compiled into the plug-in (`Assets/`): [Luckiest Guy](https://fonts.google.com/specimen/Luckiest+Guy) (Apache License 2.0) for titles and [Fredoka](https://fonts.google.com/specimen/Fredoka) (SIL Open Font License 1.1) for everything else. The licence texts are in `Assets/fonts/`.
 
 ### Decay accuracy
 
@@ -37,12 +53,13 @@ The Decay control is the RT60, the time the tail takes to fall by 60 dB. With Da
 
 There are 11 factory presets compiled into the plug-in: Hall, Room, Plate, Reverse Swell, Reverse Hit, Cathedral, Vocal Space, Drum Room, Ambient Wash, Snare Rewind and Eco Hall. Their sources are the XML files in `Presets/Factory/`.
 
-User presets are XML files in `Documents\SnackVerb\Presets`. `snackverb::PresetManager` (`Source/presets/`), reached through `SnackVerbProcessor::getPresetManager()`, is the API the GUI will use:
+User presets are XML files in `Documents\SnackVerb\Presets`. `snackverb::PresetManager` (`Source/presets/`), reached through `SnackVerbProcessor::getPresetManager()`, is the API the editor uses:
 
 - list factory, user or all presets
 - load by name, by file, or step to the next or previous preset
 - save the current settings as a user preset (a preset with the same name is overwritten)
 - delete a user preset
+- tell whether the current settings differ from the loaded preset
 
 The current preset name is saved with the DAW session. If a preset doesn't include a parameter, for example one added in a later version, that parameter loads at its default.
 
@@ -61,12 +78,14 @@ How it keeps CPU low:
 CMakeLists.txt            JUCE 8 (FetchContent), VST3 + Standalone targets
 Source/
   PluginProcessor.*       APVTS, processBlock, latency/tail reporting, state save/restore
-  PluginEditor.*          Placeholder editor (generic parameter UI)
+  PluginEditor.*          Editor window: scaling 100–200 %, LookAndFeel
+  gui/                    Faceplate layout, knobs and buttons, display, preset bar and dialogs
   Parameters.*            Parameter IDs and layout (IDs are part of the saved state)
   dsp/                    JUCE-free DSP: PreDelay, Svf, EarlyReflections, FdnReverb,
                           SwellEnvelope, ReverseEngine, ReverseStage, SnackVerbEngine (full chain)
   presets/PresetManager.* Factory/user preset list, load, save, delete
 Presets/Factory/          Factory preset XML (compiled in, and installed to Documents)
+Assets/                   Logo and fonts compiled into the editor (font licences in Assets/fonts)
 installer/SnackVerb.iss   Inno Setup script for the Windows installer
 tests/
   EngineTests.cpp         Stability, impulse response, RT60, filters, idle detection
@@ -74,11 +93,12 @@ tests/
   ReverseTests.cpp        Latency, reversed-tail shape, swell envelope, click checks
   AllocationTests.cpp     No heap allocations in processBlock (all modes)
   PresetTests.cpp         Factory presets, user preset save/load/delete, session restore
-  Benchmark.cpp           Per-instance CPU cost at 48 kHz / 128 samples
+  EditorTests.cpp         Editor scaling, off-screen rendering, experimental names, text entry
+  Benchmark.cpp           Per-instance CPU cost at 48 kHz / 128 samples, plus display render cost
 .github/workflows/        CI: Windows x64 build, tests, pluginval, installer; Linux build and tests
 ```
 
-`mockup/` holds the browser GUI mockup and is maintained separately.
+`mockup/` (on its own branch) holds the browser GUI mockup the editor was ported from.
 
 ## Building on Windows
 
@@ -154,4 +174,4 @@ ctest --test-dir build --output-on-failure
 
 ## Licence
 
-JUCE is used under its free personal licence for now. Revisit this before selling the plug-in.
+JUCE is used under its free personal licence for now. Revisit this before selling the plug-in. The embedded fonts are Luckiest Guy (Apache License 2.0) and Fredoka (SIL Open Font License 1.1); both allow embedding in a commercial plug-in.

@@ -41,6 +41,10 @@ public:
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return apvts; }
     snackverb::PresetManager& getPresetManager() noexcept { return presets; }
     bool isEngineIdle() const noexcept { return engine.isIdle(); }
+    double getHostBpm() const noexcept { return displayBpm.load (std::memory_order_relaxed); }
+    // Highest wet output peak since the last call (message thread, for the display meter).
+    float consumeWetPeak() noexcept { return wetPeakHold.exchange (0.0f, std::memory_order_relaxed); }
+    int getReportedLatencySamples() const noexcept { return getLatencySamples(); }
 
     static constexpr const char* stateTag = "SnackVerbState";
     static constexpr int stateVersion = 1;
@@ -73,6 +77,8 @@ private:
     std::vector<float> monoScratch = std::vector<float> (512, 0.0f);
     std::atomic<double> tailSeconds { 5.0 };
     double hostBpm = 120.0;
+    std::atomic<double> displayBpm { 120.0 };
+    std::atomic<float> wetPeakHold { 0.0f };
     bool hostPlaying = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SnackVerbProcessor)

@@ -7,6 +7,7 @@ namespace snackverb
 namespace
 {
 const juce::Identifier presetNameProperty { "presetName" };
+const juce::Identifier presetIsFactoryProperty { "presetIsFactory" };
 
 struct FactoryPreset
 {
@@ -44,6 +45,7 @@ const std::vector<FactoryPreset>& factoryPresets()
 PresetManager::PresetManager (juce::AudioProcessorValueTreeState& state, juce::File userPresetDirectory)
     : apvts (state), userDirectory (std::move (userPresetDirectory))
 {
+    markCurrentAsClean();
 }
 
 juce::File PresetManager::defaultUserDirectory()
@@ -95,7 +97,10 @@ bool PresetManager::loadFactoryPreset (const juce::String& name)
 {
     for (const auto& p : factoryPresets())
         if (p.info.name == name && applyPresetXml (*p.xml))
+        {
+            setCurrentPreset (name, true);
             return true;
+        }
     return false;
 }
 
@@ -154,7 +159,7 @@ juce::Result PresetManager::savePresetFile (const juce::File& file, const juce::
     auto xml = createPresetXml (name);
     if (! xml->writeTo (file))
         return juce::Result::fail ("Could not write " + file.getFullPathName());
-    setCurrentPresetName (name);
+    setCurrentPreset (name, false);
     return juce::Result::ok();
 }
 
@@ -179,9 +184,34 @@ juce::String PresetManager::getCurrentPresetName() const
     return apvts.state.getProperty (presetNameProperty).toString();
 }
 
-void PresetManager::setCurrentPresetName (const juce::String& name)
+bool PresetManager::isCurrentPresetFactory() const
+{
+    return static_cast<bool> (apvts.state.getProperty (presetIsFactoryProperty, true));
+}
+
+void PresetManager::setCurrentPreset (const juce::String& name, bool isFactory)
 {
     apvts.state.setProperty (presetNameProperty, name, nullptr);
+    apvts.state.setProperty (presetIsFactoryProperty, isFactory, nullptr);
+    markCurrentAsClean();
+}
+
+void PresetManager::markCurrentAsClean()
+{
+    cleanValues.clear();
+    for (auto* p : apvts.processor.getParameters())
+        cleanValues.push_back (p->getValue());
+}
+
+bool PresetManager::isCurrentPresetModified() const
+{
+    const auto& params = apvts.processor.getParameters();
+    if (static_cast<std::size_t> (params.size()) != cleanValues.size())
+        return false;
+    for (int i = 0; i < params.size(); ++i)
+        if (std::abs (params[i]->getValue() - cleanValues[static_cast<std::size_t> (i)]) > 1.0e-4f)
+            return true;
+    return false;
 }
 
 juce::File PresetManager::userPresetFile (const juce::String& name) const
@@ -227,7 +257,7 @@ bool PresetManager::applyPresetXml (const juce::XmlElement& xml)
         ranged->setValueNotifyingHost (normalised);
         ranged->endChangeGesture();
     }
-    setCurrentPresetName (xml.getStringAttribute ("name"));
+    setCurrentPreset (xml.getStringAttribute ("name"), false);
     return true;
 }
 } // namespace snackverb

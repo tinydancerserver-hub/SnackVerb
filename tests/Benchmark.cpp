@@ -1,6 +1,7 @@
 // CPU benchmark: per-instance cost of SnackVerb at 48 kHz with 128-sample blocks.
 // Usage: SnackVerbBenchmark [seconds-of-audio-per-case]
 
+#include "PluginEditor.h"
 #include "PluginProcessor.h"
 
 #include <algorithm>
@@ -116,5 +117,34 @@ int main (int argc, char** argv)
         withinTarget = withinTarget && r.meanPercent < kTargetPercent;
     }
     std::printf ("Target: under %.1f%% of one core per instance -> %s\n", kTargetPercent, withinTarget ? "PASS" : "FAIL");
+
+    // Editor display: software-render the animated scope (what its 30 Hz timer
+    // repaints) at 100 % and 200 %, including the faceplate behind it.
+    std::printf ("\nEditor display render (software renderer, %d Hz timer)\n", snackverb::gui::ScopeDisplay::kFrameRateHz);
+    for (auto mode : { 0.0f, 2.0f })
+    {
+        for (auto scale : { 1.0f, 2.0f })
+        {
+            SnackVerbProcessor proc;
+            set (proc, p::reverseMode, mode);
+            auto editor = std::unique_ptr<SnackVerbEditor> (dynamic_cast<SnackVerbEditor*> (proc.createEditor()));
+            editor->setUiScale (scale);
+            auto& scope = editor->getFaceplate().getScope();
+            const auto area = editor->getLocalArea (&scope, scope.getLocalBounds());
+            juce::Image frame (juce::Image::RGB, area.getWidth(), area.getHeight(), true);
+            constexpr int frames = 120;
+            const auto t0 = std::chrono::steady_clock::now();
+            for (int i = 0; i < frames; ++i)
+            {
+                scope.advance (1.0f / snackverb::gui::ScopeDisplay::kFrameRateHz);
+                juce::Graphics g (frame);
+                g.addTransform (juce::AffineTransform::scale (scale));
+                scope.paintEntireComponent (g, true);
+            }
+            const auto ms = std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count() / frames;
+            std::printf ("%-28s %3.0f %%  %7.2f ms / frame  %6.2f%% core\n", mode > 0.5f ? "True Reverse" : "Off (tail)", scale * 100.0f, ms,
+                         ms * snackverb::gui::ScopeDisplay::kFrameRateHz / 10.0);
+        }
+    }
     return withinTarget ? 0 : 1;
 }

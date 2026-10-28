@@ -22,7 +22,7 @@ inline constexpr const char* quality = "quality";
 
 inline constexpr int parameterVersion = 1;
 
-inline const juce::StringArray reverseModeChoices { "Off", "Swell", "True Reverse" };
+inline const juce::StringArray reverseModeChoices { "Off", "Swell (Experimental)", "True Reverse (Experimental)" };
 inline const juce::StringArray reverseDivisionChoices { "1/8", "1/4", "1/2", "1 Bar" };
 inline const juce::StringArray qualityChoices { "Eco", "High" };
 

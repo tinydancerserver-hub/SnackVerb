@@ -47,6 +47,8 @@ public:
     void process (float* left, float* right, int numSamples) noexcept;
 
     bool isIdle() const noexcept { return idle; }
+    // Peak absolute wet output of the last process() call (for metering).
+    float getWetPeak() const noexcept { return wetPeak; }
     int getLatencySamples() const noexcept { return reverse.getLatencySamples(); }
     double getTailLengthSeconds() const noexcept;
 
@@ -73,6 +75,7 @@ private:
     std::vector<float> wetL, wetR, erL, erR, lateL, lateR;
 
     bool idle = false;
+    float wetPeak = 0.0f;
     std::size_t silentSamples = 0, wetSilentSamples = 0;
 };
 } // namespace snackverb::dsp

@@ -125,6 +125,11 @@ void SnackVerbProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         }
     }
 
+    displayBpm.store (hostBpm, std::memory_order_relaxed);
+    const auto peak = engine.getWetPeak();
+    if (peak > wetPeakHold.load (std::memory_order_relaxed))
+        wetPeakHold.store (peak, std::memory_order_relaxed);
+
     const auto latency = engine.getLatencySamples();
     if (latency != getLatencySamples())
         setLatencySamples (latency);
@@ -156,7 +161,10 @@ void SnackVerbProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (xml == nullptr || ! xml->hasTagName (stateTag))
         return;
     if (auto* params = xml->getChildByName (apvts.state.getType()))
+    {
         apvts.replaceState (juce::ValueTree::fromXml (*params));
+        presets.markCurrentAsClean();
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

@@ -52,6 +52,11 @@ public:
     bool userPresetExists (const juce::String& name) const;
 
     juce::String getCurrentPresetName() const;
+    bool isCurrentPresetFactory() const;
+    // True when any parameter differs from the preset as it was loaded or saved.
+    bool isCurrentPresetModified() const;
+    // Treats the current parameter values as the unmodified preset (after a session restore).
+    void markCurrentAsClean();
 
     std::unique_ptr<juce::XmlElement> createPresetXml (const juce::String& name) const;
     bool applyPresetXml (const juce::XmlElement& xml);
@@ -59,7 +64,9 @@ public:
 private:
     juce::File userPresetFile (const juce::String& name) const;
     bool loadByIndexOffset (int offset);
-    void setCurrentPresetName (const juce::String& name);
+    void setCurrentPreset (const juce::String& name, bool isFactory);
+
+    std::vector<float> cleanValues;
 
     juce::AudioProcessorValueTreeState& apvts;
     juce::File userDirectory;

@@ -17,6 +17,9 @@
 #ifndef PresetDir
   #define PresetDir "..\Presets\Factory"
 #endif
+#ifndef FontDir
+  #define FontDir "..\Assets\fonts"
+#endif
 #ifndef OutputDir
   #define OutputDir "Output"
 #endif
@@ -55,6 +58,8 @@ SelectDirBrowseLabel=To continue, click Next. To use a different VST3 folder, cl
 [Files]
 Source: "{#Vst3Bundle}\*"; DestDir: "{app}\SnackVerb.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PresetDir}\*.xml"; DestDir: "{userdocs}\SnackVerb\Presets\Factory"; Flags: ignoreversion
+; Licences for the fonts embedded in the editor.
+Source: "{#FontDir}\*.txt"; DestDir: "{commonpf64}\The Snack Pack\SnackVerb\Licences"; Flags: ignoreversion
 
 [Dirs]
 ; User presets live here; the uninstaller leaves the folder if it holds user presets.

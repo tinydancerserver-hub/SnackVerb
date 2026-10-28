@@ -16,6 +16,7 @@ add_executable(SnackVerbTests
     AllocationTests.cpp
     ReverseTests.cpp
     PresetTests.cpp
+    EditorTests.cpp
 )
 target_link_libraries(SnackVerbTests PRIVATE SnackVerb SnackVerbShared Catch2::Catch2WithMain)
 catch_discover_tests(SnackVerbTests DISCOVERY_MODE PRE_TEST)

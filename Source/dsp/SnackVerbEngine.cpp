@@ -131,6 +131,7 @@ void SnackVerbEngine::updateFilters (int n) noexcept
 
 void SnackVerbEngine::process (float* left, float* right, int numSamples) noexcept
 {
+    wetPeak = 0.0f;
     for (int offset = 0; offset < numSamples;)
     {
         const auto n = std::min (maxBlock, numSamples - offset);
@@ -209,6 +210,7 @@ void SnackVerbEngine::processChunk (float* left, float* right, int n) noexcept
     reverse.process (wl, wr, left, right, n);
     reverse.delayDry (left, right, n);
 
+    float peak = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const auto w = widthRamp.next();
@@ -217,9 +219,11 @@ void SnackVerbEngine::processChunk (float* left, float* right, int n) noexcept
         const auto d = dryGain.next();
         const auto g = wetGain.next();
         const auto t = transitionGain.next();
+        peak = std::max (peak, t * g * std::max (std::abs (mid + side), std::abs (mid - side)));
         left[i] = t * (d * left[i] + g * (mid + side));
         right[i] = t * (d * right[i] + g * (mid - side));
     }
+    wetPeak = std::max (wetPeak, peak);
 
     if (fadingOut && ! transitionGain.isRamping())
     {

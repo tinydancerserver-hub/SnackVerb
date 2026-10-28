@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.25)
 
-project(SnackVerb VERSION 0.3.0 LANGUAGES C CXX)
+project(SnackVerb VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,6 +51,18 @@ juce_add_binary_data(SnackVerbPresetData
 )
 set_target_properties(SnackVerbPresetData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# GUI assets: logo and fonts (Luckiest Guy: Apache 2.0, Fredoka: OFL; licences in Assets/fonts).
+juce_add_binary_data(SnackVerbAssets
+    HEADER_NAME SnackAssets.h
+    NAMESPACE SnackAssets
+    SOURCES
+        Assets/snackpack-logo.png
+        Assets/fonts/LuckiestGuy-Regular.ttf
+        Assets/fonts/Fredoka-Medium.ttf
+        Assets/fonts/Fredoka-SemiBold.ttf
+)
+set_target_properties(SnackVerbAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Shared between the plug-in and the test/benchmark executables.
 add_library(SnackVerbShared INTERFACE)
 target_include_directories(SnackVerbShared INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/Source)
@@ -62,6 +74,7 @@ target_compile_definitions(SnackVerbShared INTERFACE
 )
 target_link_libraries(SnackVerbShared INTERFACE
     SnackVerbPresetData
+    SnackVerbAssets
     juce::juce_audio_utils
     juce::juce_audio_processors
     juce::juce_dsp
@@ -72,6 +85,12 @@ target_link_libraries(SnackVerbShared INTERFACE
 target_sources(SnackVerb PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
+    Source/gui/Theme.cpp
+    Source/gui/SnackLookAndFeel.cpp
+    Source/gui/Controls.cpp
+    Source/gui/ScopeDisplay.cpp
+    Source/gui/PresetBar.cpp
+    Source/gui/Faceplate.cpp
     Source/Parameters.cpp
     Source/presets/PresetManager.cpp
     Source/dsp/SnackVerbEngine.cpp
