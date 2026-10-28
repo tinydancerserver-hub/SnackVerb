@@ -14,8 +14,9 @@ juce::String displayDir (const PresetManager& presets)
 
 juce::String displayPath (const PresetManager& presets, const juce::String& fileName)
 {
-    return displayDir (presets) + (presets.getUserDirectory() == PresetManager::defaultUserDirectory() ? "/" : juce::File::getSeparatorString())
-           + fileName;
+    const auto separator = presets.getUserDirectory() == PresetManager::defaultUserDirectory() ? juce::String ("/")
+                                                                                              : juce::String (juce::File::getSeparatorString());
+    return displayDir (presets) + separator + fileName;
 }
 } // namespace
 

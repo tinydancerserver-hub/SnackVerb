@@ -2,7 +2,7 @@
 
 using snackverb::gui::Faceplate;
 
-SnackVerbEditor::SnackVerbEditor (SnackVerbProcessor& p) : AudioProcessorEditor (p), processor (p), faceplate (p)
+SnackVerbEditor::SnackVerbEditor (SnackVerbProcessor& p) : AudioProcessorEditor (p), snackProcessor (p), faceplate (p)
 {
     // Read before any resize below overwrites the stored value.
     const auto saved = static_cast<float> (static_cast<double> (p.getValueTreeState().state.getProperty (scaleProperty, 1.0)));
@@ -38,7 +38,7 @@ void SnackVerbEditor::resized()
     scale = juce::jlimit (minScale, maxScale, static_cast<float> (getWidth()) / Faceplate::width);
     faceplate.setTransform (juce::AffineTransform::scale (scale));
     faceplate.setTopLeftPosition (0, 0);
-    processor.getValueTreeState().state.setProperty (scaleProperty, scale, nullptr);
+    snackProcessor.getValueTreeState().state.setProperty (scaleProperty, scale, nullptr);
     if (auto* resizer = getChildComponent (getNumChildComponents() - 1); resizer != nullptr && resizer != &faceplate)
         resizer->toFront (false);
 }

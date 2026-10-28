@@ -26,7 +26,7 @@ public:
     snackverb::gui::Faceplate& getFaceplate() noexcept { return faceplate; }
 
 private:
-    SnackVerbProcessor& processor;
+    SnackVerbProcessor& snackProcessor;
     snackverb::gui::SnackLookAndFeel lookAndFeel;
     snackverb::gui::Faceplate faceplate;
     float scale = 1.0f;
