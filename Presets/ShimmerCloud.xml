@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SnackVerbPreset name="Shimmer Cloud" category="Ambient" version="1">
+  <Param id="flavour" value="3"/>
+  <Param id="mix" value="40"/>
+  <Param id="size" value="80"/>
+  <Param id="decay" value="8"/>
+  <Param id="predelay" value="40"/>
+  <Param id="predelaySync" value="0"/>
+  <Param id="predelayNote" value="3"/>
+  <Param id="bass" value="1"/>
+  <Param id="treble" value="0.7"/>
+  <Param id="lowCut" value="250"/>
+  <Param id="highCut" value="14000"/>
+  <Param id="modulation" value="45"/>
+  <Param id="diffusion" value="75"/>
+  <Param id="width" value="130"/>
+  <Param id="duck" value="0"/>
+  <Param id="freeze" value="0"/>
+  <Param id="shape" value="0"/>
+  <Param id="shapeSync" value="1"/>
+  <Param id="shapeNote" value="2"/>
+  <Param id="shapeTime" value="500"/>
+  <Param id="output" value="0"/>
+</SnackVerbPreset>
