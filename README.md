@@ -166,9 +166,12 @@ The audio thread never allocates, locks or waits.
 
 ## Licences
 
-- SnackVerb is built with [JUCE](https://juce.com). JUCE is dual-licensed
-  under the AGPLv3 and a commercial licence. Distributing SnackVerb binaries
-  requires following one of them.
+- SnackVerb is free software, licensed under the
+  [GNU Affero General Public License v3](LICENSE) (AGPLv3). Copyright (C)
+  2026 The Snack Pack. You can use, share and change it, as long as anything
+  you share stays under the same licence with its source code available.
+  There's no warranty.
+- It's built with [JUCE](https://juce.com), used under JUCE's AGPLv3 option.
 - Luckiest Guy font: Apache License 2.0 (`Assets/fonts/LuckiestGuy-LICENSE.txt`).
 - Fredoka font: SIL Open Font License 1.1 (`Assets/fonts/Fredoka-OFL.txt`).
 - VST is a trademark of Steinberg Media Technologies GmbH.

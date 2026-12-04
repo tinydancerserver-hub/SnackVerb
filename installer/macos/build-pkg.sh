@@ -8,6 +8,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 OUT="$HERE/Output"
 mkdir -p "$OUT"
+mkdir -p "$WORK/resources"
+cp "$HERE/../../LICENSE" "$WORK/resources/LICENSE.txt"
 
 stage() { # name, source, install location
     mkdir -p "$WORK/$1/root"
@@ -23,6 +25,7 @@ cat > "$WORK/distribution.xml" <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <installer-gui-script minSpecVersion="2">
     <title>SnackVerb $VERSION</title>
+    <license file="LICENSE.txt"/>
     <options customize="allow" require-scripts="false" hostArchitectures="arm64,x86_64"/>
     <choices-outline>
         <line choice="au"/><line choice="vst3"/><line choice="app"/>
@@ -36,6 +39,6 @@ cat > "$WORK/distribution.xml" <<XML
 </installer-gui-script>
 XML
 
-productbuild --distribution "$WORK/distribution.xml" --package-path "$WORK" "$OUT/SnackVerb-$VERSION-macOS.pkg"
+productbuild --distribution "$WORK/distribution.xml" --package-path "$WORK" --resources "$WORK/resources" "$OUT/SnackVerb-$VERSION-macOS.pkg"
 rm -rf "$WORK"
 echo "Wrote $OUT/SnackVerb-$VERSION-macOS.pkg"

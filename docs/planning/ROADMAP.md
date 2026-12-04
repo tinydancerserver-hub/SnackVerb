@@ -11,10 +11,10 @@ Ideas and to-dos for after 1.0. Add your own planning notes to this folder.
       with the certificates stored as GitHub secrets. That removes the
       Gatekeeper warning.
 - [ ] **Sign the Windows installer** (optional; stops the SmartScreen warning).
-- [ ] **JUCE licence:** pick AGPLv3 (publish the source under a compatible
-      licence) or a JUCE commercial licence before distributing binaries.
+- [x] **Licence:** AGPLv3 (see `LICENSE`), which also covers using JUCE for
+      free. Anyone who gets an installer must be able to get the source:
+      make the repo public, or send the source along with it.
 - [ ] Publish tagged releases (`v1.0.0`, ...) from CI, with the installers attached.
-- [ ] Add a `LICENSE` file for SnackVerb itself.
 
 ## Sound and features
 

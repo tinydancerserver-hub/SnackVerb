@@ -23,6 +23,7 @@ OutputBaseFilename=SnackVerb-{#AppVersion}-Windows-x64-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+LicenseFile=..\..\LICENSE
 UninstallDisplayName=SnackVerb
 
 [Types]
@@ -36,6 +37,7 @@ Name: "standalone"; Description: "Standalone app"; Types: full
 [Files]
 Source: "{#Artefacts}\VST3\SnackVerb.vst3\*"; DestDir: "{commoncf64}\VST3\SnackVerb.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Artefacts}\Standalone\SnackVerb.exe"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\SnackVerb"; Filename: "{app}\SnackVerb.exe"; Components: standalone
