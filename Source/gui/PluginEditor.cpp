@@ -105,8 +105,8 @@ void SnackVerbEditor::resized()
 void SnackVerbEditor::layout()
 {
     using R = juce::Rectangle<int>;
-    presetBar->setBounds (300, 14, 584, 34);
-    flavours->setBounds (16, 62, 868, 78);
+    presetBar->setBounds (330, 21, 554, 34);
+    flavours->setBounds (16, 78, 868, 66);
     display->setBounds (16, 152, 572, 226);
 
     // MAIN: 2 x 2 knobs, Freeze in the title bar.
@@ -120,7 +120,9 @@ void SnackVerbEditor::layout()
         size->setBounds (r.removeFromLeft (r.getWidth() / 2));
         preDelay->setBounds (r);
         preDelayNote->setBounds (R (0, 0, 84, 24).withCentre (r.getCentre().translated (0, -2)));
-        preDelaySync->setBounds (r.getRight() - 46, r.getY() - 2, 46, 20);
+        // Bottom right, beside the value: the title row is too narrow for
+        // "PRE-DELAY" and the chip side by side.
+        preDelaySync->setBounds (r.getRight() - 44, r.getBottom() - 19, 44, 20);
     }
 
     // TONE and MOTION: four knobs each.
@@ -236,17 +238,19 @@ void SnackVerbEditor::Content::paint (juce::Graphics& g)
     for (int y = 0; y < getHeight(); y += 3)
         g.drawHorizontalLine (y, 0.0f, r.getWidth());
 
-    // Header: logo and name.
+    // Header: logo and name. drawImage() takes its opacity from the current
+    // colour, so reset it after the faint texture lines above.
     if (owner.logo.isValid())
     {
-        const auto area = juce::Rectangle<float> (16.0f, 8.0f, 44.0f, 44.0f);
+        g.setOpacity (1.0f);
+        const auto area = juce::Rectangle<float> (12.0f, 4.0f, 86.0f, 68.0f);
         g.drawImage (owner.logo, area, juce::RectanglePlacement::centred);
     }
     g.setColour (white);
     g.setFont (gui::Fonts::title (34.0f));
-    g.drawText ("SNACKVERB", juce::Rectangle<float> (68.0f, 10.0f, 230.0f, 42.0f), juce::Justification::centredLeft);
+    g.drawText ("SNACKVERB", juce::Rectangle<float> (106.0f, 16.0f, 220.0f, 42.0f), juce::Justification::centredLeft);
     g.setColour (red);
-    g.fillRoundedRectangle (juce::Rectangle<float> (70.0f, 50.0f, 60.0f, 3.0f), 1.5f);
+    g.fillRoundedRectangle (juce::Rectangle<float> (108.0f, 56.0f, 60.0f, 3.0f), 1.5f);
 }
 
 void SnackVerbEditor::Content::mouseDown (const juce::MouseEvent& e)

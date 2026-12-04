@@ -86,6 +86,7 @@ private:
     bool activeReverse = false;
     int activeWindow = 0;
     int lockedWindow = 0;
+    bool tempoSeen = false; // a block has run since prepareToPlay()
     bool switching = false;
     dsp::LinearSmoother switchFade;
     std::array<float, 4> lastShapeParams {};

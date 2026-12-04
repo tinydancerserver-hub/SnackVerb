@@ -50,7 +50,13 @@ void SnackVerbProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     wetL.assign (size_t (maxBlock), 0.0f);
     wetR.assign (size_t (maxBlock), 0.0f);
 
-    const auto snapshot = reader.read (defaultBpm);
+    // Use the last tempo the host reported, not a fixed default. With Shape
+    // Sync on, the reverse window (= latency) depends on the tempo: starting
+    // from 120 BPM in a session at another tempo changed the latency on the
+    // first block, hosts that restart the plug-in on a latency change called
+    // prepareToPlay() again, which went back to 120 BPM, and so on: Reverse
+    // never got to finish rendering its impulse response (issue #3).
+    const auto snapshot = reader.read (hostBpm.load());
     lastSettings = snapshot.engine;
     haveSettings = true;
     engine.setSettings (snapshot.engine);
@@ -58,6 +64,7 @@ void SnackVerbProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverse.prepare (sampleRate, maxBlock, windowSamplesFor (params::maxShapeSeconds, sampleRate) + 1);
 
     lockedWindow = windowSamplesFor (snapshot.shapeSeconds, sampleRate);
+    tempoSeen = false;
     lastShapeParams = { shapeParam->load(), shapeSyncParam->load(), shapeNoteParam->load(), shapeTimeParam->load() };
 
     switchFade.reset (float (sampleRate), 0.005f);
@@ -138,11 +145,14 @@ void SnackVerbProcessor::processChunk (float* left, float* right, int numSamples
     // Reverse window (= latency). While the transport runs, a tempo change
     // doesn't move it (latency changes mid-playback upset hosts); it's picked
     // up when the transport stops, or right away if a Shape control changes.
+    // The first block after prepareToPlay() always takes the host's tempo:
+    // until then the window was only a guess.
     const std::array<float, 4> shapeNow { shapeParam->load(), shapeSyncParam->load(), shapeNoteParam->load(), shapeTimeParam->load() };
     const bool shapeChanged = shapeNow != lastShapeParams;
     lastShapeParams = shapeNow;
-    if (! playing || shapeChanged)
+    if (! playing || shapeChanged || ! tempoSeen)
         lockedWindow = windowSamplesFor (snapshot.shapeSeconds, sampleRate);
+    tempoSeen = true;
 
     const bool wantReverse = snapshot.engine.shape == dsp::ShapeMode::reverse;
     const int wantWindow = wantReverse ? lockedWindow : 0;
