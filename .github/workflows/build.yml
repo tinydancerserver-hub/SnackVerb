@@ -100,6 +100,29 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
+      # The tag must match the version the installer was built with, and
+      # CHANGELOG.md must have notes for it.
+      - name: Check version and get release notes
+        run: |
+          version=$(sed -n 's/^project(SnackVerb VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match CMakeLists.txt version $version"
+            exit 1
+          fi
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          printf '\n---\nDownload **SnackVerb-Windows-x64-Setup.exe** below and run it. SnackVerb is built for Windows (64-bit) only.\n' >> notes.md
+          cat notes.md
+
       - uses: actions/download-artifact@v4
         with:
           pattern: SnackVerb-*-Installer
@@ -114,4 +137,4 @@ jobs:
         run: |
           mv dist/SnackVerb-*-Windows-x64-Setup.exe dist/SnackVerb-Windows-x64-Setup.exe
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SnackVerb ${GITHUB_REF_NAME#v}" --notes "Download **SnackVerb-Windows-x64-Setup.exe** and run it. SnackVerb is built for Windows (64-bit) only."
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SnackVerb ${GITHUB_REF_NAME#v}" --notes-file notes.md
