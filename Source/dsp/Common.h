@@ -120,6 +120,7 @@ public:
     }
 
     float get() const noexcept { return value; }
+    float getTarget() const noexcept { return target; }
     bool settled() const noexcept { return exactlyEqual (value, target); }
 
 private:
@@ -242,6 +243,45 @@ public:
 
 private:
     float k = 1.4142f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+    float ic1 = 0.0f, ic2 = 0.0f;
+};
+
+// Bell (peaking) filter on the same topology-preserving SVF: safe to retune
+// every few samples while it runs. At `hz` its gain is `gainDb`; `q` sets the
+// width. A gain of 0 dB is an exact pass-through (the band term vanishes).
+// H(s) = (s^2 + s A^2/Q + 1) / (s^2 + s/Q + 1), A^2 the gain at `hz`. Unlike
+// the usual boost/cut-symmetric bell (poles damped by 1/(QA)), the poles here
+// are set by Q alone, so a deep cut stays as narrow as a shallow one and
+// leaves the rest of the spectrum alone. (After A. Simper, "Linear
+// trapezoidal integrated SVF", 2013.)
+class BellFilter
+{
+public:
+    void set (float hz, float q, float gainDb, float sampleRate) noexcept
+    {
+        const float a = std::pow (10.0f, gainDb / 40.0f);
+        const float g = std::tan (pi * std::min (hz, 0.49f * sampleRate) / sampleRate);
+        const float k = 1.0f / std::max (0.05f, q);
+        a1 = 1.0f / (1.0f + g * (g + k));
+        a2 = g * a1;
+        a3 = g * a2;
+        m1 = k * (a * a - 1.0f);
+    }
+
+    float process (float x) noexcept
+    {
+        const float v3 = x - ic2;
+        const float v1 = a1 * ic1 + a2 * v3;
+        const float v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1;
+        ic2 = 2.0f * v2 - ic2;
+        return x + m1 * v1;
+    }
+
+    void clear() noexcept { ic1 = ic2 = 0.0f; }
+
+private:
+    float a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, m1 = 0.0f;
     float ic1 = 0.0f, ic2 = 0.0f;
 };
 

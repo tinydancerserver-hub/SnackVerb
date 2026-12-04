@@ -1,11 +1,15 @@
 # SnackVerb
 
 A reverb plug-in with five flavours, a swell that blooms after every hit, and
-a true reverse reverb that rises into the sound. VST3, AU and Standalone for
-Windows and macOS (VST3 and Standalone on Linux). Ableton Live is the main
-target, but any host that supports those formats works.
+a true reverse reverb that rises into the sound. VST3 and Standalone for
+Windows (64-bit). Ableton Live is the main target, but any VST3 host works.
+Windows is the only platform that's built, tested and released; the code
+still builds on macOS and Linux from source, untested.
 
 ![SnackVerb](Assets/snackpack-logo.png)
+
+**[Download SnackVerb for Windows](../../releases/latest/download/SnackVerb-Windows-x64-Setup.exe)**
+(the latest version, 64-bit) · [all releases](../../releases)
 
 ## Flavours
 
@@ -31,6 +35,7 @@ rings out under the new one.
 | Pre-delay | A gap before the reverb starts, in ms or synced to tempo. |
 | Bass / Treble | How fast the lows and highs die away compared with the mids. |
 | Low Cut / High Cut | Filters on the reverb only, never on the dry signal. |
+| Cuts 1–3 | Up to three narrow cuts on the reverb, set in the display's EQ view: e.g. take out 220 Hz mud without thinning the rest. |
 | Modulation | Gentle movement in the tail. It stops long tails sounding metallic. |
 | Diffusion | Smooth wash (high) or audible separate echoes (low). |
 | Width | 0 % is mono, 100 % normal and 200 % extra wide. |
@@ -42,6 +47,22 @@ rings out under the new one.
 Drag a knob up or down to change it, and hold Shift for fine control.
 Double-click resets it. Right-click the window to zoom it (75–200 %), or drag
 the corner.
+
+### The display
+
+Switch it between two views with **DECAY** and **EQ** (top right). Hold
+Shift while dragging for fine control in either.
+
+- **DECAY** shows how the reverb fades in each band. Drag the lines to set
+  the pre-delay (blue), the decay (the white dot) and, with Swell or Reverse
+  on, the time (red). With Sync on, pre-delay and time snap to note lengths.
+  Double-click a handle to reset it.
+- **EQ** shows the reverb's spectrum, the Low Cut and High Cut (drag their
+  grips) and three numbered cut points. Drag a point down to cut and sideways
+  to pick the frequency; dragging a point that's off switches it on. Scroll on
+  it to make the cut narrower or wider, and double-click to switch it on or
+  off. The faint dotted line is roughly how Bass and Treble tilt the tail's
+  tone; it moves with those knobs.
 
 ### Swell
 
@@ -87,30 +108,21 @@ browser to add one.
 
 ## Installing
 
-Download the installer for your system from the
-[latest release](../../releases/latest).
+[Download the latest installer](../../releases/latest/download/SnackVerb-Windows-x64-Setup.exe)
+(`SnackVerb-Windows-x64-Setup.exe`), or pick a version from the
+[releases page](../../releases).
 
 ### Windows
 
-Run `SnackVerb-<version>-Windows-x64-Setup.exe`. It installs the VST3 to
+Run `SnackVerb-Windows-x64-Setup.exe`. It installs the VST3 to
 `C:\Program Files\Common Files\VST3` and, if you want it, the standalone app.
 
 In Ableton Live: *Options → Preferences → Plug-ins*, turn on **Use VST3
 Plug-in System Folders**, then **Rescan**. SnackVerb appears under
 *Plug-ins → VST3 → The Snack Pack*.
 
-### macOS (Apple silicon and Intel, macOS 11 or later)
-
-Run `SnackVerb-<version>-macOS.pkg`. It installs the AU to
-`/Library/Audio/Plug-Ins/Components`, the VST3 to
-`/Library/Audio/Plug-Ins/VST3` and the app to `/Applications`.
-
-These builds aren't signed or notarised yet, so macOS will warn that the
-package is from an unidentified developer. Open it with right-click → **Open**,
-or go to *System Settings → Privacy & Security* and click **Open Anyway**.
-
-In Ableton Live, turn on **Use Audio Units** and/or **Use VST3 Plug-in System
-Folders** under *Settings → Plug-ins*, then **Rescan**.
+There's no macOS or Linux installer. You can build those from source (below),
+but they aren't tested.
 
 ## Building from source
 
@@ -126,10 +138,10 @@ ctest --test-dir build -C Release --output-on-failure
 - **Windows:** Visual Studio 2022. To build the installer, run
   [Inno Setup](https://jrsoftware.org/isinfo.php) on
   `installer/windows/SnackVerb.iss` with `/DBuildDir=<your build folder>`.
-- **macOS:** Xcode 15 or newer. Use `-G Xcode` if you like. A universal
+- **macOS** (not built in CI or tested): Xcode 15 or newer. Use `-G Xcode` if you like. A universal
   (arm64 + x86_64) binary is built by default. `installer/macos/build-pkg.sh`
   makes the `.pkg`.
-- **Linux:** install JUCE's dependencies first, for example on Debian or Ubuntu:
+- **Linux** (not built in CI or tested): install JUCE's dependencies first, for example on Debian or Ubuntu:
   `sudo apt install libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev`
 
 CMake options:
