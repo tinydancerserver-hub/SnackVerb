@@ -1,0 +1,21 @@
+name: Feature request
+description: An idea for SnackVerb.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Describe the feature, and how you'd use it in a track.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What's it for?
+      description: The problem it solves or the sound you're after. Examples from other plug-ins help.
+  - type: input
+    id: daw
+    attributes:
+      label: Your DAW
+      placeholder: "Ableton Live 12"

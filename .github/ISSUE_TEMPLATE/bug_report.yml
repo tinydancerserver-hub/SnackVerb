@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in SnackVerb doesn't work or sounds wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, settings or preset that cause it. A screenshot or short recording helps.
+      placeholder: |
+        1. Load the "Pumping Pad" preset
+        2. Turn Shape to Reverse
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SnackVerb version
+      description: "Right-click the SnackVerb window: the version is at the bottom of the menu."
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: input
+    id: daw
+    attributes:
+      label: DAW and its version
+      placeholder: "Ableton Live 12.1"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Tempo, sample rate, buffer size, other plug-ins on the track...
