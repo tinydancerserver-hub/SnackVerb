@@ -480,3 +480,84 @@ TEST_CASE ("Octave shifter doubles the pitch", "[dsp][fizzy]")
     };
     CHECK (bin (600.0) > 5.0 * bin (300.0));
 }
+
+//==============================================================================
+namespace
+{
+// Level (dB) of a sine at `hz` after the engine's wet path, fed in as an
+// external wet signal (as Reverse does) so the reverb tank is out of the way.
+float wetPathLevelDb (const dsp::EngineSettings& s, float hz)
+{
+    constexpr int block = 256;
+    const int n = int (fs);
+    dsp::Engine e;
+    e.setSettings (s);
+    e.prepare (fs, block);
+    std::vector<float> l (size_t (n), 0.0f), r (size_t (n), 0.0f), wl (size_t (n), 0.0f), wr (size_t (n), 0.0f);
+    for (int i = 0; i < n; ++i)
+        wl[size_t (i)] = wr[size_t (i)] = 0.5f * std::sin (2.0f * dsp::pi * hz * float (i) / fs);
+    for (int i = 0; i < n; i += block)
+        e.process (l.data() + i, r.data() + i, std::min (block, n - i), wl.data() + i, wr.data() + i);
+    double sum = 0.0;
+    for (int i = n / 2; i < n; ++i)
+        sum += double (l[size_t (i)]) * l[size_t (i)];
+    return float (10.0 * std::log10 (sum / double (n - n / 2) + 1.0e-20));
+}
+} // namespace
+
+TEST_CASE ("Tone cuts cut at their frequency and leave the rest alone", "[dsp][cuts]")
+{
+    const auto plain = wetOnly (dsp::Flavour::chewy, 1.0f);
+    const float depth = GENERATE (-6.0f, -24.0f, -40.0f);
+    auto cut = plain;
+    cut.cuts[1] = { true, 1000.0f, depth, 4.0f };
+    INFO (depth << " dB");
+    CHECK_THAT (wetPathLevelDb (cut, 1000.0f) - wetPathLevelDb (plain, 1000.0f), WithinAbs (depth, 0.5));
+    CHECK (std::abs (wetPathLevelDb (cut, 4000.0f) - wetPathLevelDb (plain, 4000.0f)) < 1.0f);
+    CHECK (std::abs (wetPathLevelDb (cut, 250.0f) - wetPathLevelDb (plain, 250.0f)) < 1.0f);
+}
+
+TEST_CASE ("Three cuts add up, and a cut that's off does nothing", "[dsp][cuts]")
+{
+    const auto plain = wetOnly (dsp::Flavour::chewy, 1.0f);
+    auto cuts = plain;
+    cuts.cuts = { dsp::ToneCut { true, 220.0f, -18.0f, 4.0f }, dsp::ToneCut { true, 220.0f, -12.0f, 4.0f },
+                  dsp::ToneCut { false, 220.0f, -40.0f, 4.0f } };
+    CHECK_THAT (wetPathLevelDb (cuts, 220.0f) - wetPathLevelDb (plain, 220.0f), WithinAbs (-30.0, 0.7));
+}
+
+TEST_CASE ("A cut switched off fades out and drops out of the signal path", "[dsp][cuts]")
+{
+    constexpr int block = 128;
+    const auto plain = wetOnly (dsp::Flavour::crumbly, 0.8f);
+    auto on = plain;
+    on.cuts[0] = { true, 300.0f, -30.0f, 2.0f };
+
+    dsp::Engine a, b;
+    a.setSettings (plain);
+    a.prepare (fs, block);
+    b.setSettings (on);
+    b.prepare (fs, block);
+
+    auto in = noise (2.0f, 0.3f);
+    std::vector<float> wl (in.left), wr (in.right);
+    test::Stereo outA (in.size()), outB (in.size());
+    bool switched = false;
+    for (size_t i = 0; i < in.size(); i += block)
+    {
+        if (! switched && i >= in.size() / 4)
+        {
+            b.setSettings (plain); // switch the cut off a quarter of the way in
+            switched = true;
+        }
+        const int n = int (std::min (in.size() - i, size_t (block)));
+        a.process (outA.left.data() + i, outA.right.data() + i, n, wl.data() + i, wr.data() + i);
+        b.process (outB.left.data() + i, outB.right.data() + i, n, wl.data() + i, wr.data() + i);
+    }
+    // Once faded out (well within a second), b runs exactly the same path as a.
+    for (size_t i = in.size() * 3 / 4; i < in.size(); ++i)
+    {
+        REQUIRE (outA.left[i] == outB.left[i]);
+        REQUIRE (outA.right[i] == outB.right[i]);
+    }
+}

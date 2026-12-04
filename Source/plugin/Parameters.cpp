@@ -92,9 +92,23 @@ Attributes decibels()
 }
 
 template <typename Param, typename... Args>
+void addVersioned (juce::AudioProcessorValueTreeState::ParameterLayout& layout, int version, const char* paramId, Args&&... args)
+{
+    layout.add (std::make_unique<Param> (juce::ParameterID { paramId, version }, std::forward<Args> (args)...));
+}
+
+template <typename Param, typename... Args>
 void add (juce::AudioProcessorValueTreeState::ParameterLayout& layout, const char* paramId, Args&&... args)
 {
-    layout.add (std::make_unique<Param> (juce::ParameterID { paramId, parameterVersion }, std::forward<Args> (args)...));
+    addVersioned<Param> (layout, parameterVersion, paramId, std::forward<Args> (args)...);
+}
+
+Attributes quality()
+{
+    return Attributes()
+        .withLabel ("Q")
+        .withStringFromValueFunction ([] (float v, int) { return "Q " + juce::String (v, v < 10.0f ? 2 : 1); })
+        .withValueFromStringFunction ([] (const juce::String& t) { return parseNumber (t); });
 }
 
 template <size_t N>
@@ -137,6 +151,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
     add<Float> (layout, id::shapeTime, "Shape Time", skewed (50.0f, 4000.0f, 500.0f, 1.0f), 500.0f, milliseconds());
     add<Float> (layout, id::output, "Output", Range { -24.0f, 12.0f, 0.1f }, 0.0f, decibels());
 
+    for (size_t i = 0; i < id::cutOn.size(); ++i)
+    {
+        const auto name = "Cut " + juce::String (int (i) + 1);
+        addVersioned<juce::AudioParameterBool> (layout, toneCutsVersion, id::cutOn[i], name, false);
+        addVersioned<Float> (layout, toneCutsVersion, id::cutFreq[i], name + " Freq",
+                             skewed (cutMinHz, cutMaxHz, 632.0f, 1.0f), cutDefaultHz[i], hertz());
+        addVersioned<Float> (layout, toneCutsVersion, id::cutDepth[i], name + " Depth",
+                             Range { cutMinDepthDb, 0.0f, 0.1f }, cutDefaultDepthDb[i], decibels());
+        addVersioned<Float> (layout, toneCutsVersion, id::cutQ[i], name + " Q",
+                             skewed (cutMinQ, cutMaxQ, 2.83f, 0.01f), cutDefaultQ[i], quality());
+    }
+
     return layout;
 }
 
@@ -149,6 +175,13 @@ Reader::Reader (juce::AudioProcessorValueTreeState& state)
       width (p (id::width)), duck (p (id::duck)), freeze (p (id::freeze)), shape (p (id::shape)), shapeSync (p (id::shapeSync)),
       shapeNote (p (id::shapeNote)), shapeTime (p (id::shapeTime)), output (p (id::output))
 {
+    for (size_t i = 0; i < cutOn.size(); ++i)
+    {
+        cutOn[i] = p (id::cutOn[i]);
+        cutFreq[i] = p (id::cutFreq[i]);
+        cutDepth[i] = p (id::cutDepth[i]);
+        cutQ[i] = p (id::cutQ[i]);
+    }
 }
 
 std::atomic<float>* Reader::p (const char* paramId) const
@@ -191,6 +224,14 @@ Snapshot Reader::read (double bpm) const
     e.outputDb = load (output);
     e.lowCutHz = load (lowCut);
     e.highCutHz = load (highCut);
+    for (size_t i = 0; i < e.cuts.size(); ++i)
+    {
+        auto& cut = e.cuts[i];
+        cut.on = load (cutOn[i]) >= 0.5f;
+        cut.hz = load (cutFreq[i]);
+        cut.depthDb = load (cutDepth[i]);
+        cut.q = load (cutQ[i]);
+    }
     e.width = load (width) * 0.01f;
     e.duck = load (duck) * 0.01f;
     e.shape = dsp::ShapeMode (juce::jlimit (0, 2, juce::roundToInt (load (shape))));

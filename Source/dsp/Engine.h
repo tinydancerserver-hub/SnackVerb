@@ -3,7 +3,7 @@
 // The complete SnackVerb signal path, minus Reverse's convolution (which
 // needs JUCE and lives in the plug-in layer):
 //
-//   in -> ReverbCore (pre-delay, flavour tank) -> low/high cut -> width
+//   in -> ReverbCore (pre-delay, flavour tank) -> low/high cut -> tone cuts -> width
 //      -> duck / swell -> equal-power mix with dry -> output gain
 //
 // In Reverse mode the processor supplies the wet signal itself (the reversed
@@ -24,6 +24,19 @@ enum class ShapeMode
     reverse
 };
 
+// One of the Tone section's movable cuts: a bell filter that only cuts.
+struct ToneCut
+{
+    bool on = false;
+    float hz = 220.0f;
+    float depthDb = -18.0f; // -40..0
+    float q = 4.0f;         // 0.5..16
+
+    bool operator== (const ToneCut&) const = default;
+};
+
+inline constexpr int numToneCuts = 3;
+
 struct EngineSettings
 {
     CoreSettings core;
@@ -31,6 +44,7 @@ struct EngineSettings
     float outputDb = 0.0f;
     float lowCutHz = 80.0f;
     float highCutHz = 16000.0f;
+    std::array<ToneCut, numToneCuts> cuts {};
     float width = 1.0f;        // 0..2
     float duck = 0.0f;         // 0..1
     ShapeMode shape = ShapeMode::off;
@@ -75,6 +89,17 @@ private:
 
     std::array<Svf, 2> lowCut, highCut;
     BlockSmoother lowCutSmoother, highCutSmoother; // in log2(Hz)
+
+    // Tone cuts. Switching one off glides its depth to 0 dB (a pass-through)
+    // and then skips it.
+    struct CutState
+    {
+        std::array<BellFilter, 2> filter;
+        BlockSmoother log2Hz, gainDb, log2Q;
+        bool active = false;
+    };
+    std::array<CutState, numToneCuts> cuts;
+    void setCutTargets() noexcept;
 
     LinearSmoother dryGain, wetGain, widthSmoother, outGain;
     Swell swell;

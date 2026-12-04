@@ -31,6 +31,7 @@ rings out under the new one.
 | Pre-delay | A gap before the reverb starts, in ms or synced to tempo. |
 | Bass / Treble | How fast the lows and highs die away compared with the mids. |
 | Low Cut / High Cut | Filters on the reverb only, never on the dry signal. |
+| Cuts 1–3 | Up to three narrow cuts on the reverb, set in the display's EQ view: e.g. take out 220 Hz mud without thinning the rest. |
 | Modulation | Gentle movement in the tail. It stops long tails sounding metallic. |
 | Diffusion | Smooth wash (high) or audible separate echoes (low). |
 | Width | 0 % is mono, 100 % normal and 200 % extra wide. |
@@ -42,6 +43,22 @@ rings out under the new one.
 Drag a knob up or down to change it, and hold Shift for fine control.
 Double-click resets it. Right-click the window to zoom it (75–200 %), or drag
 the corner.
+
+### The display
+
+Switch it between two views with **DECAY** and **EQ** (top right). Hold
+Shift while dragging for fine control in either.
+
+- **DECAY** shows how the reverb fades in each band. Drag the lines to set
+  the pre-delay (blue), the decay (the white dot) and, with Swell or Reverse
+  on, the time (red). With Sync on, pre-delay and time snap to note lengths.
+  Double-click a handle to reset it.
+- **EQ** shows the reverb's spectrum, the Low Cut and High Cut (drag their
+  grips) and three numbered cut points. Drag a point down to cut and sideways
+  to pick the frequency; dragging a point that's off switches it on. Scroll on
+  it to make the cut narrower or wider, and double-click to switch it on or
+  off. The faint dotted line is roughly how Bass and Treble tilt the tail's
+  tone; it moves with those knobs.
 
 ### Swell
 

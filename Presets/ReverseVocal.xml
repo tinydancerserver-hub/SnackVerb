@@ -21,4 +21,16 @@
   <Param id="shapeNote" value="3"/>
   <Param id="shapeTime" value="500"/>
   <Param id="output" value="0"/>
+  <Param id="cut1On" value="0"/>
+  <Param id="cut1Freq" value="220"/>
+  <Param id="cut1Depth" value="-18"/>
+  <Param id="cut1Q" value="4"/>
+  <Param id="cut2On" value="0"/>
+  <Param id="cut2Freq" value="800"/>
+  <Param id="cut2Depth" value="-12"/>
+  <Param id="cut2Q" value="2"/>
+  <Param id="cut3On" value="0"/>
+  <Param id="cut3Freq" value="3200"/>
+  <Param id="cut3Depth" value="-12"/>
+  <Param id="cut3Q" value="2"/>
 </SnackVerbPreset>

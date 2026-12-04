@@ -20,6 +20,12 @@ void Engine::prepare (float newSampleRate, int maxBlockSize)
     const float updateRate = sampleRate / float (filterUpdateInterval);
     lowCutSmoother.reset (updateRate, 0.03f);
     highCutSmoother.reset (updateRate, 0.03f);
+    for (auto& c : cuts)
+    {
+        c.log2Hz.reset (updateRate, 0.03f);
+        c.gainDb.reset (updateRate, 0.03f);
+        c.log2Q.reset (updateRate, 0.03f);
+    }
 
     dryGain.reset (sampleRate, 0.03f);
     wetGain.reset (sampleRate, 0.03f);
@@ -40,6 +46,9 @@ void Engine::reset() noexcept
         f.clear();
     for (auto& f : highCut)
         f.clear();
+    for (auto& c : cuts)
+        for (auto& f : c.filter)
+            f.clear();
     swell.clear();
     ducker.clear();
 
@@ -50,6 +59,13 @@ void Engine::reset() noexcept
     outGain.snap (dbToGain (settings.outputDb));
     lowCutSmoother.snap (std::log2 (settings.lowCutHz));
     highCutSmoother.snap (std::log2 (settings.highCutHz));
+    setCutTargets();
+    for (auto& c : cuts)
+    {
+        c.log2Hz.snap (c.log2Hz.getTarget());
+        c.gainDb.snap (c.gainDb.getTarget());
+        c.log2Q.snap (c.log2Q.getTarget());
+    }
     updateFilters (true);
     silentSamples = 0;
     idle = false;
@@ -67,6 +83,7 @@ void Engine::setSettings (const EngineSettings& s) noexcept
     outGain.setTarget (dbToGain (s.outputDb));
     lowCutSmoother.setTarget (std::log2 (std::clamp (s.lowCutHz, 10.0f, 20000.0f)));
     highCutSmoother.setTarget (std::log2 (std::clamp (s.highCutHz, 200.0f, 22000.0f)));
+    setCutTargets();
     swell.setTime (s.shapeSeconds);
 
     // Any change that should be heard leaves idle mode straight away.
@@ -74,8 +91,44 @@ void Engine::setSettings (const EngineSettings& s) noexcept
         idle = false;
 }
 
+void Engine::setCutTargets() noexcept
+{
+    for (size_t i = 0; i < cuts.size(); ++i)
+    {
+        const auto& t = settings.cuts[i];
+        auto& c = cuts[i];
+        c.log2Hz.setTarget (std::log2 (std::clamp (t.hz, 20.0f, 20000.0f)));
+        c.gainDb.setTarget (t.on ? std::clamp (t.depthDb, -40.0f, 0.0f) : 0.0f);
+        c.log2Q.setTarget (std::log2 (std::clamp (t.q, 0.5f, 16.0f)));
+        if (t.on)
+            c.active = true;
+    }
+}
+
 void Engine::updateFilters (bool snap) noexcept
 {
+    for (auto& c : cuts)
+    {
+        if (! c.active)
+            continue;
+        if (! snap && c.log2Hz.settled() && c.gainDb.settled() && c.log2Q.settled())
+        {
+            // Fully faded out: stop running it.
+            if (exactlyEqual (c.gainDb.get(), 0.0f))
+            {
+                c.active = false;
+                for (auto& f : c.filter)
+                    f.clear();
+            }
+            continue;
+        }
+        const float hz = std::exp2 (snap ? c.log2Hz.get() : c.log2Hz.next());
+        const float db = snap ? c.gainDb.get() : c.gainDb.next();
+        const float q = std::exp2 (snap ? c.log2Q.get() : c.log2Q.next());
+        for (auto& f : c.filter)
+            f.set (hz, q, db, sampleRate);
+    }
+
     if (! snap && lowCutSmoother.settled() && highCutSmoother.settled())
         return;
     const float lo = snap ? lowCutSmoother.get() : lowCutSmoother.next();
@@ -158,6 +211,12 @@ void Engine::process (float* left, float* right, int numSamples, const float* ex
         float l = wetL[size_t (i)], r = wetR[size_t (i)];
         l = highCut[0].lowpass (lowCut[0].highpass (l));
         r = highCut[1].lowpass (lowCut[1].highpass (r));
+        for (auto& c : cuts)
+            if (c.active)
+            {
+                l = c.filter[0].process (l);
+                r = c.filter[1].process (r);
+            }
 
         const float w = widthSmoother.next();
         const float mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;

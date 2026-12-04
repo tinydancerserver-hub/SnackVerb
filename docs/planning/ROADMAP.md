@@ -30,7 +30,8 @@ Ideas and to-dos for after 1.0. Add your own planning notes to this folder.
 
 ## Interface
 
-- [ ] Draggable pre-delay / decay handles directly on the display.
+- [x] Draggable pre-delay / decay / time handles on the display (#5), and
+      three tone cuts in its EQ view (#6).
 - [ ] Preset tags and favourites in the browser.
 - [ ] Undo/redo for parameter changes.
 - [ ] Light/dark theme toggle.

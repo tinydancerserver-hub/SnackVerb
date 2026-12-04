@@ -10,6 +10,7 @@
 namespace sv::params
 {
 inline constexpr int parameterVersion = 1;
+inline constexpr int toneCutsVersion = 2; // the three Tone cuts, added in 1.1
 
 namespace id
 {
@@ -34,15 +35,27 @@ inline constexpr const char* shapeSync = "shapeSync";
 inline constexpr const char* shapeNote = "shapeNote";
 inline constexpr const char* shapeTime = "shapeTime";
 inline constexpr const char* output = "output";
+
+// Tone cuts 1-3: cut<n>On, cut<n>Freq, cut<n>Depth, cut<n>Q.
+static_assert (dsp::numToneCuts == 3, "one set of parameter IDs per tone cut");
+inline constexpr std::array<const char*, 3> cutOn { "cut1On", "cut2On", "cut3On" };
+inline constexpr std::array<const char*, 3> cutFreq { "cut1Freq", "cut2Freq", "cut3Freq" };
+inline constexpr std::array<const char*, 3> cutDepth { "cut1Depth", "cut2Depth", "cut3Depth" };
+inline constexpr std::array<const char*, 3> cutQ { "cut1Q", "cut2Q", "cut3Q" };
 } // namespace id
 
 // Every automatable parameter, in display order.
 inline const juce::StringArray& allIds()
 {
-    static const juce::StringArray ids { id::flavour, id::mix, id::size, id::decay, id::preDelay, id::preDelaySync,
-                                         id::preDelayNote, id::bass, id::treble, id::lowCut, id::highCut, id::modulation,
-                                         id::diffusion, id::width, id::duck, id::freeze, id::shape, id::shapeSync,
-                                         id::shapeNote, id::shapeTime, id::output };
+    static const juce::StringArray ids = [] {
+        juce::StringArray s { id::flavour, id::mix, id::size, id::decay, id::preDelay, id::preDelaySync,
+                              id::preDelayNote, id::bass, id::treble, id::lowCut, id::highCut, id::modulation,
+                              id::diffusion, id::width, id::duck, id::freeze, id::shape, id::shapeSync,
+                              id::shapeNote, id::shapeTime, id::output };
+        for (size_t i = 0; i < id::cutOn.size(); ++i)
+            s.addArray (juce::StringArray { id::cutOn[i], id::cutFreq[i], id::cutDepth[i], id::cutQ[i] });
+        return s;
+    }();
     return ids;
 }
 
@@ -77,6 +90,14 @@ inline constexpr std::array<NoteValue, 6> shapeNotes { {
 
 inline constexpr float maxShapeSeconds = 4.0f; // longest reverse window (latency)
 
+// Tone cut ranges and defaults (all off, so older sessions sound the same).
+inline constexpr float cutMinHz = 20.0f, cutMaxHz = 20000.0f;
+inline constexpr float cutMinDepthDb = -40.0f;
+inline constexpr float cutMinQ = 0.5f, cutMaxQ = 16.0f;
+inline constexpr std::array<float, 3> cutDefaultHz { 220.0f, 800.0f, 3200.0f };
+inline constexpr std::array<float, 3> cutDefaultDepthDb { -18.0f, -12.0f, -12.0f };
+inline constexpr std::array<float, 3> cutDefaultQ { 4.0f, 2.0f, 2.0f };
+
 juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
 // Reads every parameter (plus tempo for the synced values) into engine settings.
@@ -98,5 +119,6 @@ private:
     juce::AudioProcessorValueTreeState& apvts;
     std::atomic<float> *flavour, *mix, *size, *decay, *preDelay, *preDelaySync, *preDelayNote, *bass, *treble, *lowCut,
         *highCut, *modulation, *diffusion, *width, *duck, *freeze, *shape, *shapeSync, *shapeNote, *shapeTime, *output;
+    std::array<std::atomic<float>*, 3> cutOn {}, cutFreq {}, cutDepth {}, cutQ {};
 };
 } // namespace sv::params

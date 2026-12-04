@@ -1,6 +1,8 @@
 #include "TestHelpers.h"
 #include "gui/PluginEditor.h"
 
+#include <catch2/catch_approx.hpp>
+
 using namespace sv;
 
 TEST_CASE ("The editor opens at every zoom and renders", "[editor]")
@@ -87,5 +89,106 @@ TEST_CASE ("Editor screenshot", "[.][screenshot]")
     juce::FileOutputStream out (file);
     REQUIRE (out.openedOk());
     CHECK (juce::PNGImageFormat().writeImageToStream (image, out));
+
+    // And the EQ view, with two cuts on, next to it (name-eq.png).
+    namespace id = params::id;
+    test::setParam (p, id::cutOn[0], 1.0f);
+    test::setParam (p, id::cutOn[2], 1.0f);
+    test::setParam (p, id::cutDepth[2], -24.0f);
+    auto& display = dynamic_cast<SnackVerbEditor&> (*editor).getDisplay();
+    display.setMode (gui::Display::Mode::eq);
+    const auto eq = editor->createComponentSnapshot (editor->getLocalBounds());
+    juce::File eqFile (file.getSiblingFile (file.getFileNameWithoutExtension() + "-eq.png"));
+    eqFile.deleteFile();
+    juce::FileOutputStream eqOut (eqFile);
+    REQUIRE (eqOut.openedOk());
+    CHECK (juce::PNGImageFormat().writeImageToStream (eq, eqOut));
+    p.editorBeingDeleted (editor.get());
+}
+
+TEST_CASE ("Dragging the display's handles sets the parameters", "[editor][display]")
+{
+    using T = gui::Display::Target;
+    namespace id = params::id;
+    SnackVerbProcessor p;
+    p.prepareToPlay (48000.0, 256);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditorAndMakeActive());
+    auto& d = dynamic_cast<SnackVerbEditor&> (*editor).getDisplay();
+    REQUIRE (d.getMode() == gui::Display::Mode::decay);
+
+    SECTION ("each handle is found where it's drawn")
+    {
+        for (auto t : { T::preDelay, T::decay })
+        {
+            const auto pos = d.handlePosition (t);
+            REQUIRE (pos);
+            CHECK (d.targetAt (*pos) == t);
+        }
+        CHECK_FALSE (d.handlePosition (T::time)); // Shape is off
+        CHECK_FALSE (d.handlePosition (T::cut1)); // not in this view
+    }
+
+    SECTION ("decay: drag right for longer, double-click to reset")
+    {
+        const float before = test::getParam (p, id::decay);
+        REQUIRE (d.beginDrag (T::decay));
+        d.dragBy ({ 40.0f, 0.0f });
+        d.endDrag();
+        CHECK (test::getParam (p, id::decay) > before + 0.1f);
+        d.activate (T::decay);
+        CHECK (test::getParam (p, id::decay) == Catch::Approx (2.5f));
+    }
+
+    SECTION ("pre-delay with Sync on snaps to note lengths")
+    {
+        test::setParam (p, id::preDelaySync, 1.0f);
+        const float ms = test::getParam (p, id::preDelay);
+        REQUIRE (d.beginDrag (T::preDelay));
+        d.dragBy ({ 300.0f, 0.0f });
+        d.endDrag();
+        CHECK (test::getParam (p, id::preDelayNote) == 9.0f); // the longest, 1/4
+        CHECK (test::getParam (p, id::preDelay) == ms);       // the free time is untouched
+    }
+
+    SECTION ("reverse time: drag left for a longer note")
+    {
+        test::setParam (p, id::shape, 2.0f);
+        test::setParam (p, id::shapeSync, 1.0f);
+        test::setParam (p, id::shapeNote, 2.0f); // 1/4
+        REQUIRE (d.beginDrag (T::time));
+        d.dragBy ({ -400.0f, 0.0f });
+        d.endDrag();
+        CHECK (test::getParam (p, id::shapeNote) > 2.0f);
+    }
+
+    SECTION ("EQ: drag a cut to switch it on, double-click it off, scroll for width")
+    {
+        d.setMode (gui::Display::Mode::eq);
+        CHECK_FALSE (d.handlePosition (T::decay));
+        REQUIRE (test::getParam (p, id::cutOn[0]) == 0.0f);
+        const auto pos = d.handlePosition (T::cut1);
+        REQUIRE (pos);
+        CHECK (d.targetAt (*pos) == T::cut1);
+
+        REQUIRE (d.beginDrag (T::cut1));
+        d.dragBy ({ 30.0f, 20.0f }); // up in frequency, deeper
+        d.endDrag();
+        CHECK (test::getParam (p, id::cutOn[0]) == 1.0f);
+        CHECK (test::getParam (p, id::cutFreq[0]) > 220.0f);
+        CHECK (test::getParam (p, id::cutDepth[0]) < -18.0f);
+
+        d.activate (T::cut1);
+        CHECK (test::getParam (p, id::cutOn[0]) == 0.0f);
+
+        const float q = test::getParam (p, id::cutQ[1]);
+        d.nudgeWidth (T::cut2, 1.0f);
+        CHECK (test::getParam (p, id::cutQ[1]) > q);
+
+        REQUIRE (d.beginDrag (T::lowCut));
+        d.dragBy ({ 25.0f, 0.0f });
+        d.endDrag();
+        CHECK (test::getParam (p, id::lowCut) > 80.0f);
+    }
+
     p.editorBeingDeleted (editor.get());
 }
