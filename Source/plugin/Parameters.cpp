@@ -103,6 +103,14 @@ void add (juce::AudioProcessorValueTreeState::ParameterLayout& layout, const cha
     addVersioned<Param> (layout, parameterVersion, paramId, std::forward<Args> (args)...);
 }
 
+Attributes degrees()
+{
+    return Attributes()
+        .withLabel ("deg")
+        .withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v)) + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0")); })
+        .withValueFromStringFunction ([] (const juce::String& t) { return parseNumber (t); });
+}
+
 Attributes quality()
 {
     return Attributes()
@@ -163,6 +171,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
                              skewed (cutMinQ, cutMaxQ, 2.83f, 0.01f), cutDefaultQ[i], quality());
     }
 
+    juce::StringArray shapeNames, targetNames;
+    for (auto n : dsp::pulseShapeNames)
+        shapeNames.add (juce::String (n.data(), n.size()));
+    for (auto n : dsp::pulseTargetNames)
+        targetNames.add (juce::String (n.data(), n.size()));
+    const auto v = pulseVersion;
+    addVersioned<juce::AudioParameterBool> (layout, v, id::pulseOn, "Pulse", false);
+    addVersioned<juce::AudioParameterBool> (layout, v, id::pulseSync, "Pulse Sync", true);
+    addVersioned<juce::AudioParameterChoice> (layout, v, id::pulseRate, "Pulse Rate", names (pulseNotes), 2);
+    addVersioned<juce::AudioParameterChoice> (layout, v, id::pulseFeel, "Pulse Feel", names (pulseFeels), 0);
+    addVersioned<Float> (layout, v, id::pulseHz, "Pulse Rate Hz", skewed (0.05f, 20.0f, 2.0f, 0.01f), 2.0f, hertz());
+    addVersioned<Float> (layout, v, id::pulseDepth, "Pulse Depth", Range { 0.0f, 100.0f, 0.1f }, 70.0f, percent());
+    addVersioned<juce::AudioParameterChoice> (layout, v, id::pulseShape, "Pulse Shape", shapeNames, int (dsp::PulseShape::pump));
+    addVersioned<Float> (layout, v, id::pulseOffset, "Pulse Offset", Range { 0.0f, 360.0f, 1.0f }, 0.0f, degrees());
+    addVersioned<juce::AudioParameterChoice> (layout, v, id::pulseTarget, "Pulse Target", targetNames, int (dsp::PulseTarget::level));
+
     return layout;
 }
 
@@ -182,6 +206,15 @@ Reader::Reader (juce::AudioProcessorValueTreeState& state)
         cutDepth[i] = p (id::cutDepth[i]);
         cutQ[i] = p (id::cutQ[i]);
     }
+    pulseOn = p (id::pulseOn);
+    pulseSync = p (id::pulseSync);
+    pulseRate = p (id::pulseRate);
+    pulseFeel = p (id::pulseFeel);
+    pulseHz = p (id::pulseHz);
+    pulseDepth = p (id::pulseDepth);
+    pulseShape = p (id::pulseShape);
+    pulseOffset = p (id::pulseOffset);
+    pulseTarget = p (id::pulseTarget);
 }
 
 std::atomic<float>* Reader::p (const char* paramId) const
@@ -246,6 +279,18 @@ Snapshot Reader::read (double bpm) const
         s.shapeSeconds = load (shapeTime) * 0.001f;
     }
     s.shapeSeconds = juce::jlimit (0.05f, maxShapeSeconds, s.shapeSeconds);
+
+    auto& pulse = e.pulse;
+    const auto index = [&] (const std::atomic<float>* a, int count) { return juce::jlimit (0, count - 1, juce::roundToInt (load (a))); };
+    pulse.on = load (pulseOn) >= 0.5f;
+    pulse.sync = load (pulseSync) >= 0.5f;
+    pulse.cycleQuarters = pulseNotes[size_t (index (pulseRate, int (pulseNotes.size())))].quarters
+                          * pulseFeels[size_t (index (pulseFeel, int (pulseFeels.size())))].quarters;
+    pulse.rateHz = load (pulseHz);
+    pulse.depth = load (pulseDepth) * 0.01f;
+    pulse.shape = dsp::PulseShape (index (pulseShape, int (dsp::pulseShapeNames.size())));
+    pulse.offset = load (pulseOffset) / 360.0f;
+    pulse.target = dsp::PulseTarget (index (pulseTarget, int (dsp::pulseTargetNames.size())));
     e.shapeSeconds = s.shapeSeconds;
     return s;
 }

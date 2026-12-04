@@ -44,6 +44,9 @@ public:
     std::atomic<float> inputPeak { 0.0f }, wetPeak { 0.0f };
     std::atomic<float> swellProgress { 1.0f };
     std::atomic<bool> idle { true };
+    // Where Pulse is at the end of the last block: in quarter notes, and in
+    // cycles of its shape (the editor draws the moving dot from these).
+    std::atomic<double> pulseQuarters { 0.0 }, pulseCycles { 0.0 };
 
 private:
     juce::AbstractFifo fifo { capacity };

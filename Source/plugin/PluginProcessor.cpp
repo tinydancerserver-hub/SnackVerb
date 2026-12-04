@@ -105,12 +105,15 @@ void SnackVerbProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
 
     double bpm = defaultBpm;
     bool playing = false;
+    std::optional<double> ppq;
     if (auto* head = getPlayHead())
         if (const auto pos = head->getPosition())
         {
             if (const auto b = pos->getBpm())
                 bpm = *b;
             playing = pos->getIsPlaying();
+            if (const auto q = pos->getPpqPosition())
+                ppq = *q;
         }
     hostBpm.store (bpm, std::memory_order_relaxed);
 
@@ -129,7 +132,10 @@ void SnackVerbProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
         if (! stereo)
             std::copy (l, l + n, r);
 
-        processChunk (l, r, n, bpm, playing);
+        // Pulse follows the song position while the host plays.
+        const auto quarters = playing && ppq ? std::optional<double> (*ppq + double (start) * bpm / 60.0 / currentSampleRate.load())
+                                             : std::nullopt;
+        processChunk (l, r, n, bpm, playing, quarters);
 
         if (! stereo)
             for (int i = 0; i < n; ++i)
@@ -137,7 +143,8 @@ void SnackVerbProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::M
     }
 }
 
-void SnackVerbProcessor::processChunk (float* left, float* right, int numSamples, double bpm, bool playing)
+void SnackVerbProcessor::processChunk (float* left, float* right, int numSamples, double bpm, bool playing,
+                                       std::optional<double> quarters)
 {
     const auto sampleRate = currentSampleRate.load (std::memory_order_relaxed);
     const auto snapshot = reader.read (bpm);
@@ -181,6 +188,15 @@ void SnackVerbProcessor::processChunk (float* left, float* right, int numSamples
         haveSettings = true;
     }
 
+    // Pulse's clock. The song position is that of this block's input; the
+    // output we write is `activeWindow` samples (the reported latency) older,
+    // and that's what the host lines up with the grid, so Pulse runs that
+    // far behind.
+    const double quartersPerSecond = juce::jlimit (20.0, 999.0, bpm) / 60.0;
+    if (quarters)
+        quarters = *quarters - double (activeWindow) / sampleRate * quartersPerSecond;
+    engine.setClock (quarters, quartersPerSecond);
+
     float inPeak = 0.0f;
     for (int i = 0; i < numSamples; ++i)
         inPeak = juce::jmax (inPeak, std::abs (left[i]), std::abs (right[i]));
@@ -216,6 +232,8 @@ void SnackVerbProcessor::processChunk (float* left, float* right, int numSamples
     analyser.setLevels (inPeak, wetPeak);
     analyser.swellProgress.store (engine.swellProgress(), std::memory_order_relaxed);
     analyser.idle.store (engine.isIdle(), std::memory_order_relaxed);
+    analyser.pulseQuarters.store (engine.getPulse().getPosition(), std::memory_order_relaxed);
+    analyser.pulseCycles.store (engine.getPulse().getCycles(), std::memory_order_relaxed);
 
     tailSeconds.store (engine.tailSeconds() + double (activeWindow) / sampleRate, std::memory_order_relaxed);
 }

@@ -5,6 +5,7 @@
 
 #include <catch2/generators/catch_generators.hpp>
 #include <catch2/generators/catch_generators_range.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 using namespace sv;
 
@@ -197,3 +198,56 @@ TEST_CASE ("The reverse window is capped at four seconds", "[reverse]")
     CHECK (p.getLatencySamples() == int (params::maxShapeSeconds * rate));
 }
 
+
+namespace
+{
+// One block of silence at the play head's song position, which then moves on.
+void processBlockAt (SnackVerbProcessor& p, test::TestPlayHead& head, juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    buffer.clear();
+    p.processBlock (buffer, midi);
+    head.ppq = *head.ppq + double (buffer.getNumSamples()) / rate * head.bpm / 60.0;
+}
+} // namespace
+
+TEST_CASE ("Pulse follows the song position, behind by the reported latency", "[pulse][reverse]")
+{
+    const bool reverse = GENERATE (false, true);
+    const double bpm = GENERATE (90.0, 120.0, 174.0);
+    INFO ((reverse ? "Reverse" : "no latency") << " at " << bpm << " BPM");
+    const double quartersPerSecond = bpm / 60.0;
+    SnackVerbProcessor p;
+    test::TestPlayHead head;
+    head.bpm = bpm;
+    head.playing = true;
+    head.ppq = 16.0;
+    p.setPlayHead (&head);
+    test::setParam (p, params::id::pulseOn, 1.0f);
+    if (reverse)
+    {
+        test::setParam (p, params::id::shape, 2.0f);
+        test::setParam (p, params::id::shapeSync, 1.0f);
+        test::setParam (p, params::id::shapeNote, 2.0f); // a 1/4 note window
+    }
+    p.prepareToPlay (rate, block);
+    juce::AudioBuffer<float> buffer (2, block);
+    juce::MidiBuffer midi;
+    for (int round = 0; round < 3; ++round)
+    {
+        for (int i = 0; i < 8; ++i) // long enough for a mode switch to fade through
+            processBlockAt (p, head, buffer, midi);
+        if (p.getReverseWindowSamples() == p.getLatencySamples())
+            break;
+        p.prepareToPlay (rate, block); // the host restarts the plug-in for the new latency
+    }
+    REQUIRE (p.getReverseWindowSamples() == p.getLatencySamples());
+    const double latencyQuarters = double (p.getLatencySamples()) / rate * quartersPerSecond;
+    CHECK_THAT (latencyQuarters, Catch::Matchers::WithinAbs (reverse ? 1.0 : 0.0, 1e-4));
+
+    for (int i = 0; i < 20; ++i)
+    {
+        const double end = *head.ppq + double (block) / rate * quartersPerSecond;
+        processBlockAt (p, head, buffer, midi);
+        CHECK_THAT (p.getAnalyser().pulseQuarters.load(), Catch::Matchers::WithinAbs (end - latencyQuarters, 1e-6));
+    }
+}

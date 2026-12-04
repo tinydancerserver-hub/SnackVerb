@@ -103,6 +103,17 @@ TEST_CASE ("Editor screenshot", "[.][screenshot]")
     juce::FileOutputStream eqOut (eqFile);
     REQUIRE (eqOut.openedOk());
     CHECK (juce::PNGImageFormat().writeImageToStream (eq, eqOut));
+
+    // And the PULSE view, on, dipping level and tone (name-pulse.png).
+    test::setParam (p, id::pulseOn, 1.0f);
+    test::setParam (p, id::pulseTarget, 2.0f);
+    display.setMode (gui::Display::Mode::pulse);
+    const auto pulse = editor->createComponentSnapshot (editor->getLocalBounds());
+    juce::File pulseFile (file.getSiblingFile (file.getFileNameWithoutExtension() + "-pulse.png"));
+    pulseFile.deleteFile();
+    juce::FileOutputStream pulseOut (pulseFile);
+    REQUIRE (pulseOut.openedOk());
+    CHECK (juce::PNGImageFormat().writeImageToStream (pulse, pulseOut));
     p.editorBeingDeleted (editor.get());
 }
 
@@ -188,6 +199,40 @@ TEST_CASE ("Dragging the display's handles sets the parameters", "[editor][displ
         d.dragBy ({ 25.0f, 0.0f });
         d.endDrag();
         CHECK (test::getParam (p, id::lowCut) > 80.0f);
+    }
+
+    SECTION ("PULSE: drag the dip to switch Pulse on, set depth and offset; double-click resets")
+    {
+        d.setMode (gui::Display::Mode::pulse);
+        CHECK_FALSE (d.handlePosition (T::decay));
+        CHECK_FALSE (d.handlePosition (T::cut1));
+        REQUIRE (test::getParam (p, id::pulseOn) == 0.0f);
+        const auto pos = d.handlePosition (T::pulseDip);
+        REQUIRE (pos);
+        CHECK (d.targetAt (*pos) == T::pulseDip);
+
+        // 1/4 note Pump over a bar: a beat is a quarter of the plot. Find the
+        // plot's width from where the dip lands after a known offset.
+        REQUIRE (d.beginDrag (T::pulseDip));
+        d.dragBy ({ 0.0f, 15.0f }); // down: deeper
+        d.endDrag();
+        CHECK (test::getParam (p, id::pulseOn) == 1.0f);
+        CHECK (test::getParam (p, id::pulseDepth) > 70.0f);
+        CHECK (test::getParam (p, id::pulseOffset) == Catch::Approx (0.0f).margin (1.0f));
+
+        test::setParam (p, id::pulseOffset, 90.0f);
+        const auto quarterBeat = d.handlePosition (T::pulseDip)->x - pos->x;
+        REQUIRE (quarterBeat > 10.0f);
+        test::setParam (p, id::pulseOffset, 0.0f);
+
+        REQUIRE (d.beginDrag (T::pulseDip));
+        d.dragBy ({ 2.0f * quarterBeat, 0.0f }); // half a beat later
+        d.endDrag();
+        CHECK (test::getParam (p, id::pulseOffset) == Catch::Approx (180.0f).margin (2.0f));
+
+        d.activate (T::pulseDip);
+        CHECK (test::getParam (p, id::pulseDepth) == Catch::Approx (70.0f));
+        CHECK (test::getParam (p, id::pulseOffset) == Catch::Approx (0.0f));
     }
 
     p.editorBeingDeleted (editor.get());

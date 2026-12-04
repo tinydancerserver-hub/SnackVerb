@@ -11,6 +11,7 @@ namespace sv::params
 {
 inline constexpr int parameterVersion = 1;
 inline constexpr int toneCutsVersion = 2; // the three Tone cuts, added in 1.1
+inline constexpr int pulseVersion = 3;    // Pulse, added in 1.2
 
 namespace id
 {
@@ -42,6 +43,17 @@ inline constexpr std::array<const char*, 3> cutOn { "cut1On", "cut2On", "cut3On"
 inline constexpr std::array<const char*, 3> cutFreq { "cut1Freq", "cut2Freq", "cut3Freq" };
 inline constexpr std::array<const char*, 3> cutDepth { "cut1Depth", "cut2Depth", "cut3Depth" };
 inline constexpr std::array<const char*, 3> cutQ { "cut1Q", "cut2Q", "cut3Q" };
+
+// Pulse.
+inline constexpr const char* pulseOn = "pulseOn";
+inline constexpr const char* pulseSync = "pulseSync";
+inline constexpr const char* pulseRate = "pulseRate";
+inline constexpr const char* pulseFeel = "pulseFeel";
+inline constexpr const char* pulseHz = "pulseHz";
+inline constexpr const char* pulseDepth = "pulseDepth";
+inline constexpr const char* pulseShape = "pulseShape";
+inline constexpr const char* pulseOffset = "pulseOffset";
+inline constexpr const char* pulseTarget = "pulseTarget";
 } // namespace id
 
 // Every automatable parameter, in display order.
@@ -54,6 +66,8 @@ inline const juce::StringArray& allIds()
                               id::shapeNote, id::shapeTime, id::output };
         for (size_t i = 0; i < id::cutOn.size(); ++i)
             s.addArray (juce::StringArray { id::cutOn[i], id::cutFreq[i], id::cutDepth[i], id::cutQ[i] });
+        s.addArray (juce::StringArray { id::pulseOn, id::pulseSync, id::pulseRate, id::pulseFeel, id::pulseHz, id::pulseDepth,
+                                        id::pulseShape, id::pulseOffset, id::pulseTarget });
         return s;
     }();
     return ids;
@@ -88,6 +102,23 @@ inline constexpr std::array<NoteValue, 6> shapeNotes { {
     { "2 bars", 8.0 },
 } };
 
+inline constexpr std::array<NoteValue, 7> pulseNotes { {
+    { "1/16", 1.0 / 4.0 },
+    { "1/8", 1.0 / 2.0 },
+    { "1/4", 1.0 },
+    { "1/2", 2.0 },
+    { "1 bar", 4.0 },
+    { "2 bars", 8.0 },
+    { "4 bars", 16.0 },
+} };
+
+// Pulse feels: multiply the note length.
+inline constexpr std::array<NoteValue, 3> pulseFeels { {
+    { "Straight", 1.0 },
+    { "Dotted", 1.5 },
+    { "Triplet", 2.0 / 3.0 },
+} };
+
 inline constexpr float maxShapeSeconds = 4.0f; // longest reverse window (latency)
 
 // Tone cut ranges and defaults (all off, so older sessions sound the same).
@@ -120,5 +151,7 @@ private:
     std::atomic<float> *flavour, *mix, *size, *decay, *preDelay, *preDelaySync, *preDelayNote, *bass, *treble, *lowCut,
         *highCut, *modulation, *diffusion, *width, *duck, *freeze, *shape, *shapeSync, *shapeNote, *shapeTime, *output;
     std::array<std::atomic<float>*, 3> cutOn {}, cutFreq {}, cutDepth {}, cutQ {};
+    std::atomic<float> *pulseOn, *pulseSync, *pulseRate, *pulseFeel, *pulseHz, *pulseDepth, *pulseShape, *pulseOffset,
+        *pulseTarget;
 };
 } // namespace sv::params

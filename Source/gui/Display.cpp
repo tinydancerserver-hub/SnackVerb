@@ -82,26 +82,48 @@ float tiltDb (float f, const dsp::CoreSettings& c)
 }
 } // namespace
 
-Display::Display (SnackVerbProcessor& p) : processor (p), reader (p.getState())
+Display::Display (SnackVerbProcessor& p)
+    : processor (p), reader (p.getState()),
+      pulseOn (p.getState(), id::pulseOn, "ON", "Switch Pulse on: the reverb dips in time with the music"),
+      pulseSync (p.getState(), id::pulseSync, "SYNC", "Sync Pulse to the song: rate as a note length, dips on the grid"),
+      pulseRate (p.getState(), id::pulseRate, "How often the reverb dips, as a note length"),
+      pulseFeel (p.getState(), id::pulseFeel, "Straight, dotted or triplet note lengths"),
+      pulseShape (p.getState(), id::pulseShape, "Sine and Triangle swing smoothly, Pump dips on the beat and recovers slowly, Square gates, Ramp sinks into the beat"),
+      pulseTarget (p.getState(), id::pulseTarget, "Level makes the reverb quieter at each dip, Tone makes it darker, Both does both"),
+      pulseHzAttachment (p.getState(), id::pulseHz, pulseHz)
 {
     setOpaque (true);
     spectrumDb.fill (-100.0f);
     lastView = currentView();
     lastActivityMs = juce::Time::getMillisecondCounter();
 
-    for (auto* b : { &decayButton, &eqButton })
+    for (auto* b : { &decayButton, &eqButton, &pulseButton })
     {
         b->setClickingTogglesState (true);
         b->setRadioGroupId (1);
         addAndMakeVisible (b);
     }
     decayButton.setConnectedEdges (juce::Button::ConnectedOnRight);
-    eqButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
+    eqButton.setConnectedEdges (juce::Button::ConnectedOnLeft | juce::Button::ConnectedOnRight);
+    pulseButton.setConnectedEdges (juce::Button::ConnectedOnLeft);
+    pulseButton.setTooltip ("Pulse: the reverb dips in time with the music. Drag the red point for depth and offset");
     decayButton.setTooltip ("Decay curves: drag the pre-delay, decay and time handles");
     eqButton.setTooltip ("Spectrum and tone cuts: drag the numbered points to cut, double-click to switch one on or off");
     decayButton.setToggleState (true, juce::dontSendNotification);
     decayButton.onClick = [this] { setMode (Mode::decay); };
     eqButton.onClick = [this] { setMode (Mode::eq); };
+    pulseButton.onClick = [this] { setMode (Mode::pulse); };
+
+    pulseHz.setTooltip ("Pulse rate in Hz (Sync off)");
+    pulseHz.setTextBoxIsEditable (false);
+    pulseHz.setColour (juce::Slider::trackColourId, colours::royal);
+    pulseHz.setColour (juce::Slider::backgroundColourId, colours::navyDeep);
+    pulseHz.setColour (juce::Slider::textBoxTextColourId, colours::white);
+    pulseHz.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    for (juce::Component* c : { (juce::Component*) &pulseOn, (juce::Component*) &pulseSync, (juce::Component*) &pulseRate,
+                                (juce::Component*) &pulseFeel, (juce::Component*) &pulseShape, (juce::Component*) &pulseTarget,
+                                (juce::Component*) &pulseHz })
+        addChildComponent (c);
 
     updateTimer();
 }
@@ -119,8 +141,21 @@ void Display::setMode (Mode newMode)
     hover = Target::none;
     decayButton.setToggleState (mode == Mode::decay, juce::dontSendNotification);
     eqButton.setToggleState (mode == Mode::eq, juce::dontSendNotification);
+    pulseButton.setToggleState (mode == Mode::pulse, juce::dontSendNotification);
+    updatePulseControls();
     setMouseCursor (juce::MouseCursor::NormalCursor);
     repaint();
+}
+
+void Display::updatePulseControls()
+{
+    const bool show = mode == Mode::pulse, sync = plain (id::pulseSync) >= 0.5f;
+    for (juce::Component* c : { (juce::Component*) &pulseOn, (juce::Component*) &pulseSync, (juce::Component*) &pulseShape,
+                                (juce::Component*) &pulseTarget })
+        c->setVisible (show);
+    pulseRate.setVisible (show && sync);
+    pulseFeel.setVisible (show && sync);
+    pulseHz.setVisible (show && ! sync);
 }
 
 Display::View Display::currentView() const
@@ -142,7 +177,8 @@ void Display::updateTimer()
         stopTimer();
         return;
     }
-    const bool quiet = processor.getAnalyser().idle.load() && juce::Time::getMillisecondCounter() - lastActivityMs > quietMs;
+    const bool pulsing = mode == Mode::pulse && plain (id::pulseOn) >= 0.5f;
+    const bool quiet = ! pulsing && processor.getAnalyser().idle.load() && juce::Time::getMillisecondCounter() - lastActivityMs > quietMs;
     const int hz = quiet ? slowHz : fastHz;
     if (! isTimerRunning() || getTimerInterval() != 1000 / hz)
         startTimerHz (hz);
@@ -158,6 +194,7 @@ void Display::timerCallback()
     lastView = view;
 
     updateSpectrum();
+    updatePulseControls();
     const float peakDb = juce::Decibels::gainToDecibels (analyser.wetPeak.load(), -90.0f);
     meterDb = peakDb > meterDb ? peakDb : juce::jmax (peakDb, meterDb - 1.5f); // ~45 dB/s fall at 30 Hz
 
@@ -210,7 +247,32 @@ void Display::resized()
     r.removeFromBottom (16.0f); // axis labels
     plotArea = r.withTrimmedLeft (30.0f);
 
-    auto buttons = headerArea.toNearestInt().removeFromRight (104).withSizeKeepingCentre (104, 20);
+    // PULSE: a row of controls under the plot.
+    auto pr = r;
+    pr.setBottom (r.getBottom() + 16.0f);
+    pulseControls = pr.removeFromBottom (24.0f);
+    pr.removeFromBottom (4.0f + 16.0f); // gap, beat labels
+    pulseArea = pr.withTrimmedLeft (30.0f);
+    {
+        auto row = pulseControls.toNearestInt();
+        const int gap = 5;
+        pulseOn.setBounds (row.removeFromLeft (40));
+        row.removeFromLeft (gap);
+        pulseSync.setBounds (row.removeFromLeft (48));
+        row.removeFromLeft (gap * 2);
+        auto rate = row.removeFromLeft (170);
+        pulseHz.setBounds (rate);
+        pulseRate.setBounds (rate.removeFromLeft (80));
+        rate.removeFromLeft (gap);
+        pulseFeel.setBounds (rate);
+        row.removeFromLeft (gap * 2);
+        pulseShape.setBounds (row.removeFromLeft (100));
+        row.removeFromLeft (gap);
+        pulseTarget.setBounds (row.removeFromLeft (84));
+    }
+
+    auto buttons = headerArea.toNearestInt().removeFromRight (158).withSizeKeepingCentre (158, 20);
+    pulseButton.setBounds (buttons.removeFromRight (56));
     eqButton.setBounds (buttons.removeFromRight (44));
     decayButton.setBounds (buttons);
 }
@@ -266,6 +328,18 @@ std::optional<juce::Point<float>> Display::handlePosition (Target t) const
     const auto& e = view.snapshot.engine;
     const auto& c = e.core;
 
+    if (mode == Mode::pulse)
+    {
+        if (t != Target::pulseDip)
+            return std::nullopt;
+        const auto& ps = e.pulse;
+        const double cycle = ps.sync ? ps.cycleQuarters : 1.0;
+        double phase = double (ps.offset + dsp::pulseDeepestPhase (ps.shape));
+        phase -= std::floor (phase);
+        return juce::Point<float> (pulseX (ps, phase * cycle),
+                                   juce::jmap (1.0f - ps.depth, 0.0f, 1.0f, pulseArea.getBottom(), pulseArea.getY()));
+    }
+
     if (mode == Mode::decay)
     {
         const auto a = dragging != Target::none ? dragAxis : axisFor (view);
@@ -291,6 +365,7 @@ std::optional<juce::Point<float>> Display::handlePosition (Target t) const
             case Target::cut1:
             case Target::cut2:
             case Target::cut3:
+            case Target::pulseDip:
                 return std::nullopt;
         }
     }
@@ -312,6 +387,7 @@ std::optional<juce::Point<float>> Display::handlePosition (Target t) const
         case Target::preDelay:
         case Target::decay:
         case Target::time:
+        case Target::pulseDip:
             return std::nullopt;
     }
     return std::nullopt;
@@ -319,6 +395,11 @@ std::optional<juce::Point<float>> Display::handlePosition (Target t) const
 
 Display::Target Display::targetAt (juce::Point<float> pos) const
 {
+    if (mode == Mode::pulse)
+    {
+        const auto p = handlePosition (Target::pulseDip);
+        return p && p->getDistanceFrom (pos) <= pointRadius + 2.0f ? Target::pulseDip : Target::none;
+    }
     if (! plotArea.expanded (pointRadius).contains (pos))
         return Target::none;
 
@@ -404,6 +485,7 @@ bool Display::beginDrag (Target t)
             gestureOn ({ id::cutOn[i], id::cutFreq[i], id::cutDepth[i] });
             break;
         }
+        case Target::pulseDip: gestureOn ({ id::pulseOn, id::pulseDepth, id::pulseOffset }); break;
         case Target::none: break;
     }
     repaint();
@@ -414,6 +496,25 @@ void Display::dragBy (juce::Point<float> delta)
 {
     if (dragging == Target::none)
         return;
+
+    if (dragging == Target::pulseDip)
+    {
+        if (plain (id::pulseOn) < 0.5f)
+        {
+            // Dragging the dip while Pulse is off switches it on.
+            setPlain (id::pulseOn, 1.0f);
+            dragPos = handlePosition (dragging).value_or (dragPos);
+        }
+        dragPos += delta;
+        const auto ps = currentView().snapshot.engine.pulse;
+        const double cycle = ps.sync ? ps.cycleQuarters : 1.0;
+        double phase = pulseXToPosition (ps, dragPos.x) / cycle - double (dsp::pulseDeepestPhase (ps.shape));
+        phase -= std::floor (phase);
+        setPlain (id::pulseOffset, float (phase * 360.0));
+        setPlain (id::pulseDepth, 100.0f * juce::jlimit (0.0f, 1.0f, juce::jmap (dragPos.y, pulseArea.getBottom(), pulseArea.getY(), 1.0f, 0.0f)));
+        repaint();
+        return;
+    }
 
     if (isCut (dragging))
     {
@@ -465,7 +566,8 @@ void Display::dragBy (juce::Point<float> delta)
         case Target::none:
         case Target::cut1:
         case Target::cut2:
-        case Target::cut3: break;
+        case Target::cut3:
+        case Target::pulseDip: break;
     }
     repaint();
 }
@@ -508,6 +610,10 @@ void Display::activate (Target t)
                 p->setValueNotifyingHost (p->getValue() >= 0.5f ? 0.0f : 1.0f);
                 p->endChangeGesture();
             }
+            break;
+        case Target::pulseDip:
+            reset (id::pulseDepth);
+            reset (id::pulseOffset);
             break;
         case Target::none: break;
     }
@@ -603,16 +709,18 @@ void Display::paint (juce::Graphics& g)
     g.fillRoundedRectangle (bounds, 10.0f);
 
     const auto view = currentView();
-    if (mode == Mode::decay)
+    switch (mode)
     {
-        const auto axis = dragging != Target::none ? dragAxis : axisFor (view);
-        drawDecayGrid (g, axis);
-        drawCurves (g, view, axis);
-        drawDecayHandles (g, view);
-    }
-    else
-    {
-        drawEq (g, view);
+        case Mode::decay:
+        {
+            const auto axis = dragging != Target::none ? dragAxis : axisFor (view);
+            drawDecayGrid (g, axis);
+            drawCurves (g, view, axis);
+            drawDecayHandles (g, view);
+            break;
+        }
+        case Mode::eq: drawEq (g, view); break;
+        case Mode::pulse: drawPulse (g, view); break;
     }
     drawMeter (g, meterArea);
     drawHeader (g, headerArea, view);
@@ -940,6 +1048,143 @@ void Display::drawEq (juce::Graphics& g, const View& view) const
     }
 }
 
+//==============================================================================
+// PULSE.
+
+double Display::pulseWindow (const dsp::PulseSettings& ps) const
+{
+    // Synced: at least a bar of quarter notes. Free-running: two cycles.
+    return ps.sync ? juce::jmax (4.0, ps.cycleQuarters) : 2.0;
+}
+
+float Display::pulseX (const dsp::PulseSettings& ps, double position) const
+{
+    return pulseArea.getX() + float (position / pulseWindow (ps)) * pulseArea.getWidth();
+}
+
+double Display::pulseXToPosition (const dsp::PulseSettings& ps, float x) const
+{
+    return double (juce::jlimit (0.0f, 1.0f, (x - pulseArea.getX()) / pulseArea.getWidth())) * pulseWindow (ps);
+}
+
+float Display::pulseGain (const dsp::PulseSettings& ps, double position) const
+{
+    if (! ps.on)
+        return 1.0f;
+    double p = position / (ps.sync ? ps.cycleQuarters : 1.0) - double (ps.offset);
+    p -= std::floor (p);
+    return 1.0f - ps.depth * dsp::pulseDip (ps.shape, float (p));
+}
+
+void Display::drawPulse (juce::Graphics& g, const View& view) const
+{
+    const auto& ps = view.snapshot.engine.pulse;
+    const auto& a = pulseArea;
+    const double span = pulseWindow (ps);
+    const auto gainToY = [&] (float gain) { return juce::jmap (gain, 0.0f, 1.0f, a.getBottom(), a.getY()); };
+
+    // Grid: level lines every 25 %, beats and bars (or quarter cycles).
+    g.setFont (Fonts::body (11.0f));
+    for (int i = 0; i <= 4; ++i)
+    {
+        const float y = gainToY (float (i) * 0.25f);
+        g.setColour (colours::royal.withAlpha (0.3f));
+        g.drawHorizontalLine (juce::roundToInt (y), a.getX(), a.getRight());
+        g.setColour (colours::muted);
+        g.drawText (juce::String (i * 25), juce::Rectangle<float> (a.getX() - 30.0f, y - 7.0f, 26.0f, 14.0f), juce::Justification::centredRight);
+    }
+    const double step = ps.sync ? 1.0 : 0.25;
+    const bool labelBeats = ps.sync && span <= 8.0;
+    for (int i = 0; double (i) * step <= span + 1.0e-9; ++i)
+    {
+        const double pos = double (i) * step;
+        const bool major = i % 4 == 0;
+        const float x = pulseX (ps, pos);
+        g.setColour (colours::royal.withAlpha (major ? 0.7f : 0.3f));
+        g.drawVerticalLine (juce::roundToInt (x), a.getY(), a.getBottom());
+        if (pos >= span - 1.0e-9)
+            continue;
+        juce::String label;
+        if (ps.sync)
+            label = major ? "BAR " + juce::String (i / 4 + 1) : (labelBeats ? juce::String (i % 4 + 1) : juce::String());
+        else if (major)
+            label = "CYCLE " + juce::String (i / 4 + 1);
+        if (label.isEmpty())
+            continue;
+        g.setColour (major ? colours::white.withAlpha (0.8f) : colours::muted);
+        g.setFont (major ? Fonts::bold (11.0f) : Fonts::body (11.0f));
+        g.drawText (label, juce::Rectangle<float> (x + 3.0f, a.getBottom() + 2.0f, 60.0f, 14.0f), juce::Justification::centredLeft);
+    }
+
+    // The shape over the span, sampled finely enough for square edges.
+    const bool level = ps.target != dsp::PulseTarget::tone, tone = ps.target != dsp::PulseTarget::level;
+    const double cycles = span / (ps.sync ? ps.cycleQuarters : 1.0);
+    const int points = juce::jmax (int (a.getWidth()) * 2, int (cycles * 64.0));
+    const auto toneGain = [] (float gain) { return 0.25f + 0.75f * gain; }; // how far the High Cut falls, roughly
+    juce::Path levelPath, tonePath;
+    for (int i = 0; i <= points; ++i)
+    {
+        const double pos = span * double (i) / double (points);
+        const float x = pulseX (ps, pos), gain = pulseGain (ps, pos);
+        if (i == 0)
+        {
+            levelPath.startNewSubPath (x, gainToY (gain));
+            tonePath.startNewSubPath (x, gainToY (toneGain (gain)));
+        }
+        else
+        {
+            levelPath.lineTo (x, gainToY (gain));
+            tonePath.lineTo (x, gainToY (toneGain (gain)));
+        }
+    }
+    auto fill = level ? levelPath : tonePath;
+    fill.lineTo (a.getRight(), a.getBottom());
+    fill.lineTo (a.getX(), a.getBottom());
+    fill.closeSubPath();
+    g.setColour (colours::red.withAlpha (ps.on ? 0.22f : 0.08f));
+    g.fillPath (fill);
+
+    if (tone)
+    {
+        juce::Path dashed;
+        const float dashes[] = { 6.0f, 4.0f };
+        juce::PathStrokeType (2.0f).createDashedStroke (dashed, tonePath, dashes, 2);
+        g.setColour (colours::treble.withAlpha (ps.on ? 0.9f : 0.35f));
+        g.fillPath (dashed);
+        g.setFont (Fonts::bold (11.0f));
+        g.drawText ("HIGH CUT", a.reduced (6.0f, 4.0f), juce::Justification::topRight);
+    }
+    if (level)
+    {
+        g.setColour (colours::white.withAlpha (ps.on ? 1.0f : 0.35f));
+        g.strokePath (levelPath, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    // Where the music is now: the song position while the host plays.
+    if (ps.on)
+    {
+        const auto& an = processor.getAnalyser();
+        double pos = ps.sync ? an.pulseQuarters.load() : an.pulseCycles.load();
+        pos -= std::floor (pos / span) * span;
+        const float x = pulseX (ps, pos), gain = pulseGain (ps, pos);
+        g.setColour (colours::white.withAlpha (0.45f));
+        g.drawVerticalLine (juce::roundToInt (x), a.getY(), a.getBottom());
+        g.setColour (colours::white);
+        g.fillEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre ({ x, gainToY (level ? gain : toneGain (gain)) }));
+    }
+
+    // The dip handle: depth up and down, offset sideways.
+    if (const auto p = handlePosition (Target::pulseDip))
+    {
+        const bool active = hover == Target::pulseDip || dragging == Target::pulseDip;
+        const float r = active ? 8.0f : 6.5f;
+        g.setColour (colours::ink);
+        g.fillEllipse (juce::Rectangle<float> (r * 2.0f + 5.0f, r * 2.0f + 5.0f).withCentre (*p));
+        g.setColour (colours::red.withAlpha (ps.on ? 1.0f : 0.45f));
+        g.fillEllipse (juce::Rectangle<float> (r * 2.0f, r * 2.0f).withCentre (*p));
+    }
+}
+
 void Display::drawMeter (juce::Graphics& g, juce::Rectangle<float> area) const
 {
     g.setColour (colours::navyDeep);
@@ -983,6 +1228,9 @@ juce::String Display::describe (Target t, const View& view) const
                 return name + dot + "OFF";
             return name + dot + formatHz (cut.hz) + dot + juce::String (cut.depthDb, 1) + " dB" + dot + "Q " + juce::String (cut.q, 2);
         }
+        case Target::pulseDip:
+            return "DIP " + juce::String (juce::roundToInt (e.pulse.depth * 100.0f)) + " %" + dot + "OFFSET "
+                   + juce::String (juce::roundToInt (e.pulse.offset * 360.0f) % 360) + juce::String (juce::CharPointer_UTF8 ("\xc2\xb0"));
         case Target::none: break;
     }
     return {};
@@ -992,7 +1240,7 @@ void Display::drawHeader (juce::Graphics& g, juce::Rectangle<float> area, const 
 {
     const auto& e = view.snapshot.engine;
     const auto& info = dsp::flavourInfo[size_t (e.core.flavour)];
-    area = area.withTrimmedRight (112.0f); // the DECAY / EQ buttons
+    area = area.withTrimmedRight (166.0f); // the DECAY / EQ / PULSE buttons
 
     // A handle being dragged or hovered shows its value in place of the
     // flavour's description.
@@ -1022,6 +1270,32 @@ void Display::drawHeader (juce::Graphics& g, juce::Rectangle<float> area, const 
 
     g.setColour (colours::muted);
     g.setFont (Fonts::body (14.0f));
+    if (mode == Mode::pulse)
+    {
+        // The PULSE view sums Pulse up in place of the flavour's description.
+        const auto& ps = e.pulse;
+        const auto dot = juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 "));
+        juce::String rate;
+        if (ps.sync)
+        {
+            const int feel = juce::jlimit (0, int (params::pulseFeels.size()) - 1, juce::roundToInt (plain (id::pulseFeel)));
+            rate = params::pulseNotes[size_t (juce::jlimit (0, int (params::pulseNotes.size()) - 1, juce::roundToInt (plain (id::pulseRate))))].name;
+            if (feel > 0)
+                rate << " " << juce::String (params::pulseFeels[size_t (feel)].name).toLowerCase();
+        }
+        else
+        {
+            rate = formatHz (ps.rateHz);
+        }
+        const auto text = ps.on ? "PULSE " + rate + dot + str (dsp::pulseShapeNames[size_t (ps.shape)]).toUpperCase() + dot
+                                      + juce::String (juce::roundToInt (ps.depth * 100.0f)) + " %" + dot
+                                      + str (dsp::pulseTargetNames[size_t (ps.target)]).toUpperCase()
+                                : juce::String ("PULSE OFF");
+        g.setColour (ps.on ? colours::white : colours::muted);
+        g.setFont (Fonts::bold (13.0f));
+        g.drawText (text, area.withTrimmedLeft (nameW), juce::Justification::centredLeft, true);
+        return;
+    }
     g.drawText (str (info.description), area.withTrimmedLeft (nameW).withTrimmedRight (statusW), juce::Justification::centredLeft, true);
     if (status.isNotEmpty())
     {
