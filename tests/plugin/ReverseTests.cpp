@@ -131,6 +131,8 @@ TEST_CASE ("A tempo change during playback doesn't move the latency", "[reverse]
 
     juce::AudioBuffer<float> buffer (2, block * 20);
     buffer.clear();
+    test::processInBlocks (p, buffer, block); // the host has reported 120 BPM
+    buffer.clear();
     head.bpm = 100.0;
     test::processInBlocks (p, buffer, block);
     CHECK (p.getReverseWindowSamples() == int (0.5 * rate)); // locked while playing
@@ -139,6 +141,47 @@ TEST_CASE ("A tempo change during playback doesn't move the latency", "[reverse]
     buffer.clear();
     test::processInBlocks (p, buffer, block);
     CHECK (p.getReverseWindowSamples() == int (0.6 * rate)); // picked up once stopped
+}
+
+// Issue #3. Hosts such as Ableton Live and Reaper restart the plug-in
+// (prepareToPlay() again) when its latency changes. At any tempo but 120 BPM
+// that used to loop forever, so synced Reverse never sounded.
+TEST_CASE ("Synced Reverse settles at a tempo other than 120 BPM", "[reverse][sync]")
+{
+    const auto bpm = GENERATE (90.0, 140.0, 174.0);
+    INFO (bpm << " BPM");
+    SnackVerbProcessor p;
+    test::TestPlayHead head;
+    head.bpm = bpm;
+    head.playing = GENERATE (false, true);
+    p.setPlayHead (&head);
+    test::setParam (p, params::id::shape, 2.0f);
+    test::setParam (p, params::id::shapeSync, 1.0f);
+    test::setParam (p, params::id::shapeNote, 2.0f); // 1/4 note
+    const int expected = juce::roundToInt (60.0 / bpm * rate);
+
+    // Act like such a host: whenever the latency the plug-in wants differs
+    // from what it reported, prepare it again.
+    juce::AudioBuffer<float> buffer (2, block * 8);
+    int restarts = 0;
+    p.prepareToPlay (rate, block);
+    for (int round = 0; round < 5; ++round)
+    {
+        buffer.clear();
+        test::processInBlocks (p, buffer, block);
+        if (p.getReverseWindowSamples() == p.getLatencySamples())
+            break;
+        ++restarts;
+        p.prepareToPlay (rate, block);
+    }
+    CHECK (restarts <= 1); // the very first start doesn't know the tempo yet
+    CHECK (p.getLatencySamples() == expected);
+    CHECK (p.getReverseWindowSamples() == expected);
+    REQUIRE (test::waitForReverse (p, block));
+
+    // A later restart at the same tempo keeps the window.
+    p.prepareToPlay (rate, block);
+    CHECK (p.getLatencySamples() == expected);
 }
 
 TEST_CASE ("The reverse window is capped at four seconds", "[reverse]")

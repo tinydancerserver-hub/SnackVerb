@@ -70,3 +70,22 @@ TEST_CASE ("Preset browser search filters the list", "[editor][presets]")
     CHECK (browser->getNumVisible() == 0);
     p.editorBeingDeleted (editor.get());
 }
+
+// Hidden (run with "[screenshot]"): saves the editor at 100 % as a PNG, for
+// checking the layout by eye. Set SNACKVERB_SCREENSHOT to the output path.
+TEST_CASE ("Editor screenshot", "[.][screenshot]")
+{
+    const auto path = juce::SystemStats::getEnvironmentVariable ("SNACKVERB_SCREENSHOT", "snackverb-editor.png");
+    SnackVerbProcessor p;
+    p.prepareToPlay (48000.0, 256);
+    p.setEditorScale (1.0f);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditorAndMakeActive());
+    REQUIRE (editor != nullptr);
+    const auto image = editor->createComponentSnapshot (editor->getLocalBounds());
+    juce::File file (juce::File::getCurrentWorkingDirectory().getChildFile (path));
+    file.deleteFile();
+    juce::FileOutputStream out (file);
+    REQUIRE (out.openedOk());
+    CHECK (juce::PNGImageFormat().writeImageToStream (image, out));
+    p.editorBeingDeleted (editor.get());
+}
