@@ -14,7 +14,12 @@ merge, then push the tag `v<version>` from `main`. CI checks that the tag
 matches `CMakeLists.txt`, builds the Windows installer and publishes a GitHub
 release with that version's notes from this file.
 
-## [1.2.0] - not released yet
+## [1.2.0] - 2026-12-04
+
+The first public release. It also includes 1.1.0 and 1.0.0, which weren't
+released on their own: a complete rebuild of SnackVerb (1.0.0), and a display
+with drag handles and three tone cuts (1.1.0). Details are in
+[CHANGELOG.md](https://github.com/tinydancerserver-hub/SnackVerb/blob/main/CHANGELOG.md).
 
 ### Added
 - **Pulse**: dips the reverb in time with the song, for tension and release
@@ -25,7 +30,7 @@ release with that version's notes from this file.
   Reverse. Off by default, so existing sessions and presets sound the same.
 - Two factory presets that use it: **Pumping Pad** and **Offbeat Room**.
 
-## [1.1.0] - not released yet
+## [1.1.0] - not released on its own: included in 1.2.0
 
 ### Added
 - The display has two views, **DECAY** and **EQ** (#5, #6).
@@ -44,7 +49,7 @@ release with that version's notes from this file.
 - The DECAY view no longer has a small spectrum strip: the spectrum is in the
   EQ view now.
 
-## [1.0.0] - not released yet
+## [1.0.0] - not released on its own: included in 1.2.0
 
 The first release: a complete rebuild of SnackVerb.
 

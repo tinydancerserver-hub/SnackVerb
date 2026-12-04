@@ -8,7 +8,7 @@ still builds on macOS and Linux from source, untested.
 
 ![SnackVerb](Assets/snackpack-logo.png)
 
-**[Download SnackVerb for Windows](../../releases/latest/download/SnackVerb-Windows-x64-Setup.exe)**
+**[Download SnackVerb for Windows](https://github.com/tinydancerserver-hub/SnackVerb/releases/latest/download/SnackVerb-Windows-x64-Setup.exe)**
 (the latest version, 64-bit) · [all releases](../../releases)
 
 ## Flavours
@@ -124,7 +124,7 @@ browser to add one.
 
 ## Installing
 
-[Download the latest installer](../../releases/latest/download/SnackVerb-Windows-x64-Setup.exe)
+[Download the latest installer](https://github.com/tinydancerserver-hub/SnackVerb/releases/latest/download/SnackVerb-Windows-x64-Setup.exe)
 (`SnackVerb-Windows-x64-Setup.exe`), or pick a version from the
 [releases page](../../releases).
 
