@@ -108,6 +108,10 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+        # The installer is published under a name without the version, so
+        # .../releases/latest/download/SnackVerb-Windows-x64-Setup.exe (the
+        # README's download link) always gets the newest one.
         run: |
+          mv dist/SnackVerb-*-Windows-x64-Setup.exe dist/SnackVerb-Windows-x64-Setup.exe
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SnackVerb ${GITHUB_REF_NAME#v}" --notes "Download **SnackVerb-*-Windows-x64-Setup.exe** and run it. SnackVerb is built for Windows (64-bit) only."
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SnackVerb ${GITHUB_REF_NAME#v}" --notes "Download **SnackVerb-Windows-x64-Setup.exe** and run it. SnackVerb is built for Windows (64-bit) only."

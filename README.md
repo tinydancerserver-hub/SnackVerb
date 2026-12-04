@@ -8,6 +8,9 @@ still builds on macOS and Linux from source, untested.
 
 ![SnackVerb](Assets/snackpack-logo.png)
 
+**[Download SnackVerb for Windows](../../releases/latest/download/SnackVerb-Windows-x64-Setup.exe)**
+(the latest version, 64-bit) · [all releases](../../releases)
+
 ## Flavours
 
 | Flavour | What it is | Good for |
@@ -105,12 +108,13 @@ browser to add one.
 
 ## Installing
 
-Download `SnackVerb-<version>-Windows-x64-Setup.exe` from the
-[latest release](../../releases/latest).
+[Download the latest installer](../../releases/latest/download/SnackVerb-Windows-x64-Setup.exe)
+(`SnackVerb-Windows-x64-Setup.exe`), or pick a version from the
+[releases page](../../releases).
 
 ### Windows
 
-Run `SnackVerb-<version>-Windows-x64-Setup.exe`. It installs the VST3 to
+Run `SnackVerb-Windows-x64-Setup.exe`. It installs the VST3 to
 `C:\Program Files\Common Files\VST3` and, if you want it, the standalone app.
 
 In Ableton Live: *Options → Preferences → Plug-ins*, turn on **Use VST3
