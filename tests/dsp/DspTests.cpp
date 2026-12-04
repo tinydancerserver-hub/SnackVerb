@@ -554,10 +554,13 @@ TEST_CASE ("A cut switched off fades out and drops out of the signal path", "[ds
         a.process (outA.left.data() + i, outA.right.data() + i, n, wl.data() + i, wr.data() + i);
         b.process (outB.left.data() + i, outB.right.data() + i, n, wl.data() + i, wr.data() + i);
     }
-    // Once faded out (well within a second), b runs exactly the same path as a.
+    // Once faded out (well within a second), b sounds the same as a. Not
+    // bit-identical: with MSVC's /fp:fast the last bit can depend on buffer
+    // alignment. A cut still in the path would differ by far more (it was
+    // cutting 30 dB at 300 Hz from noise).
     for (size_t i = in.size() * 3 / 4; i < in.size(); ++i)
     {
-        REQUIRE (outA.left[i] == outB.left[i]);
-        REQUIRE (outA.right[i] == outB.right[i]);
+        REQUIRE_THAT (outB.left[i], WithinAbs (outA.left[i], 1.0e-6));
+        REQUIRE_THAT (outB.right[i], WithinAbs (outA.right[i], 1.0e-6));
     }
 }
