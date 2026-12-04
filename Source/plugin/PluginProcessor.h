@@ -61,7 +61,7 @@ public:
     static constexpr const char* stateVersionKey = "snackverbVersion";
 
 private:
-    void processChunk (float* left, float* right, int numSamples, double bpm, bool playing);
+    void processChunk (float* left, float* right, int numSamples, double bpm, bool playing, std::optional<double> quarters);
     void handleAsyncUpdate() override;
     void applyActiveMode (bool reverse, int window);
 

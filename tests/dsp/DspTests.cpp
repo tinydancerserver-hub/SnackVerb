@@ -564,3 +564,201 @@ TEST_CASE ("A cut switched off fades out and drops out of the signal path", "[ds
         REQUIRE_THAT (outB.right[i], WithinAbs (outA.right[i], 1.0e-6));
     }
 }
+
+//==============================================================================
+// Pulse.
+
+TEST_CASE ("Every Pulse shape dips fully at its deepest point and stays in range", "[dsp][pulse]")
+{
+    for (size_t i = 0; i < dsp::pulseShapeNames.size(); ++i)
+    {
+        const auto shape = dsp::PulseShape (i);
+        INFO (dsp::pulseShapeNames[i]);
+        CHECK_THAT (dsp::pulseDip (shape, dsp::pulseDeepestPhase (shape)), WithinAbs (1.0, 0.01));
+        float lowest = 1.0f;
+        for (int k = 0; k < 1000; ++k)
+        {
+            const float d = dsp::pulseDip (shape, float (k) / 1000.0f);
+            CHECK (d >= 0.0f);
+            CHECK (d <= 1.0f);
+            lowest = std::min (lowest, d);
+        }
+        CHECK (lowest < 0.01f); // and it lets go completely somewhere
+    }
+}
+
+TEST_CASE ("Pulse dips on the beat, follows the song position and moves with Offset", "[dsp][pulse]")
+{
+    dsp::Pulse p;
+    p.prepare (fs);
+    dsp::PulseSettings s;
+    s.on = true;
+    s.cycleQuarters = 1.0; // a dip every quarter note
+    s.depth = 0.6f;
+    s.shape = dsp::PulseShape::square;
+    p.setSettings (s);
+
+    // 120 BPM: 2 quarters a second, 24000 samples per quarter.
+    const auto dipAt = [&] (double quarters, int samplesLater) {
+        p.setClock (quarters, 2.0);
+        float d = 0.0f;
+        for (int i = 0; i < samplesLater; ++i)
+            d = p.next();
+        return d;
+    };
+    CHECK_THAT (dipAt (0.0, 2400), WithinAbs (0.6, 1e-4));    // 1/10 of the beat in: down
+    CHECK_THAT (dipAt (0.0, 12000), WithinAbs (0.0, 1e-4));   // half way: up
+    CHECK_THAT (dipAt (7.5, 2400), WithinAbs (0.0, 1e-4));    // the host jumped: follows it
+    CHECK_THAT (dipAt (7.9, 4800), WithinAbs (0.6, 1e-4));    // past beat 9
+    CHECK_THAT (p.getPosition(), WithinAbs (8.1, 1e-6));
+
+    s.offset = 0.5f; // the dip moves half a beat later
+    p.setSettings (s);
+    CHECK_THAT (dipAt (0.0, 2400), WithinAbs (0.0, 1e-4));
+    CHECK_THAT (dipAt (0.4, 2400), WithinAbs (0.6, 1e-4));
+
+    // Free-running (no song position) keeps counting from where it was.
+    p.setClock (std::nullopt, 2.0);
+    for (int i = 0; i < 24000; ++i)
+        p.next();
+    CHECK_THAT (p.getPosition(), WithinAbs (1.5, 1e-6));
+}
+
+namespace
+{
+// RMS level (dB) of the wet output of an engine fed a sine on the wet path,
+// between two song positions (in quarter notes at 120 BPM, from position 0).
+struct PulseRun
+{
+    std::vector<float> out;
+    float levelDb (double fromQuarters, double toQuarters) const
+    {
+        const auto a = size_t (fromQuarters * 24000.0), b = size_t (toQuarters * 24000.0);
+        double sum = 0.0;
+        for (size_t i = a; i < b; ++i)
+            sum += double (out[i]) * out[i];
+        return float (10.0 * std::log10 (sum / double (b - a) + 1.0e-20));
+    }
+};
+
+PulseRun runPulse (const dsp::EngineSettings& s, float hz, double quarters = 4.0)
+{
+    constexpr int block = 256;
+    const auto n = size_t (quarters * 24000.0);
+    dsp::Engine e;
+    e.setSettings (s);
+    e.prepare (fs, block);
+    e.setClock (0.0, 2.0);
+    std::vector<float> l (n, 0.0f), r (n, 0.0f), wl (n), wr (n);
+    for (size_t i = 0; i < n; ++i)
+        wl[i] = wr[i] = 0.5f * std::sin (2.0f * dsp::pi * hz * float (i) / fs);
+    for (size_t i = 0; i < n; i += block)
+    {
+        e.setClock (std::nullopt, 2.0);
+        e.process (l.data() + i, r.data() + i, int (std::min (size_t (block), n - i)), wl.data() + i, wr.data() + i);
+    }
+    return { l };
+}
+
+dsp::EngineSettings withPulse (dsp::PulseTarget target, float depth)
+{
+    auto s = wetOnly (dsp::Flavour::chewy, 1.0f);
+    s.pulse.on = true;
+    s.pulse.cycleQuarters = 1.0;
+    s.pulse.depth = depth;
+    s.pulse.shape = dsp::PulseShape::square;
+    s.pulse.target = target;
+    return s;
+}
+} // namespace
+
+TEST_CASE ("Pulse's Level target dips the reverb in time", "[dsp][pulse]")
+{
+    const auto plain = runPulse (wetOnly (dsp::Flavour::chewy, 1.0f), 1000.0f);
+    const auto half = runPulse (withPulse (dsp::PulseTarget::level, 0.5f), 1000.0f);
+    const auto full = runPulse (withPulse (dsp::PulseTarget::level, 1.0f), 1000.0f);
+    // Beat 3: down for the first quarter of the beat, up in the middle.
+    CHECK_THAT (half.levelDb (2.05, 2.2) - plain.levelDb (2.05, 2.2), WithinAbs (-6.02, 0.1));
+    CHECK (full.levelDb (2.05, 2.2) - plain.levelDb (2.05, 2.2) < -60.0f);
+    CHECK_THAT (full.levelDb (2.3, 2.7) - plain.levelDb (2.3, 2.7), WithinAbs (0.0, 0.01));
+}
+
+TEST_CASE ("Pulse's Tone target darkens the reverb in time", "[dsp][pulse]")
+{
+    const auto plainHi = runPulse (wetOnly (dsp::Flavour::chewy, 1.0f), 6000.0f);
+    const auto toneHi = runPulse (withPulse (dsp::PulseTarget::tone, 1.0f), 6000.0f);
+    const auto plainLo = runPulse (wetOnly (dsp::Flavour::chewy, 1.0f), 150.0f);
+    const auto toneLo = runPulse (withPulse (dsp::PulseTarget::tone, 1.0f), 150.0f);
+    CHECK (toneHi.levelDb (2.05, 2.2) - plainHi.levelDb (2.05, 2.2) < -20.0f); // highs cut in the dip
+    CHECK (std::abs (toneLo.levelDb (2.05, 2.2) - plainLo.levelDb (2.05, 2.2)) < 1.0f); // lows left alone
+    CHECK (std::abs (toneHi.levelDb (2.3, 2.7) - plainHi.levelDb (2.3, 2.7)) < 0.5f); // back up between dips
+}
+
+TEST_CASE ("Pulse switched off fades out and leaves the signal as it was", "[dsp][pulse]")
+{
+    constexpr int block = 128;
+    const auto plain = wetOnly (dsp::Flavour::crumbly, 0.8f);
+    auto on = withPulse (dsp::PulseTarget::both, 0.8f);
+    on.core = plain.core;
+
+    dsp::Engine a, b;
+    a.setSettings (plain);
+    a.prepare (fs, block);
+    b.setSettings (on);
+    b.prepare (fs, block);
+
+    auto in = noise (2.0f, 0.3f);
+    std::vector<float> wl (in.left), wr (in.right);
+    test::Stereo outA (in.size()), outB (in.size());
+    bool switched = false;
+    for (size_t i = 0; i < in.size(); i += block)
+    {
+        if (! switched && i >= in.size() / 4)
+        {
+            b.setSettings (plain);
+            switched = true;
+        }
+        a.setClock (std::nullopt, 2.0);
+        b.setClock (std::nullopt, 2.0);
+        const int n = int (std::min (in.size() - i, size_t (block)));
+        a.process (outA.left.data() + i, outA.right.data() + i, n, wl.data() + i, wr.data() + i);
+        b.process (outB.left.data() + i, outB.right.data() + i, n, wl.data() + i, wr.data() + i);
+    }
+    for (size_t i = in.size() * 3 / 4; i < in.size(); ++i)
+    {
+        REQUIRE_THAT (outB.left[i], WithinAbs (outA.left[i], 1e-5));
+        REQUIRE_THAT (outB.right[i], WithinAbs (outA.right[i], 1e-5));
+    }
+}
+
+TEST_CASE ("Pulse's Square and Pump edges are smoothed, so they don't click", "[dsp][pulse]")
+{
+    const auto shape = GENERATE (dsp::PulseShape::square, dsp::PulseShape::pump, dsp::PulseShape::ramp);
+    INFO (dsp::pulseShapeNames[size_t (shape)]);
+    dsp::Pulse p;
+    p.prepare (fs);
+    dsp::PulseSettings s;
+    s.on = true;
+    s.cycleQuarters = 0.25; // 1/16 notes at 174 BPM: the fastest edges there are
+    s.depth = 1.0f;
+    s.shape = shape;
+    p.setSettings (s);
+    p.setClock (0.0, 174.0 / 60.0);
+    float last = p.next(), biggestStep = 0.0f;
+    for (int i = 0; i < int (fs); ++i)
+    {
+        const float d = p.next();
+        biggestStep = std::max (biggestStep, std::abs (d - last));
+        last = d;
+    }
+    CHECK (biggestStep < 0.01f); // no jump of more than 1 % of full scale in one sample
+}
+
+TEST_CASE ("Pulse at Depth 0 changes nothing", "[dsp][pulse]")
+{
+    auto zero = withPulse (dsp::PulseTarget::both, 0.0f);
+    const auto plain = runPulse (wetOnly (dsp::Flavour::chewy, 1.0f), 3000.0f);
+    const auto none = runPulse (zero, 3000.0f);
+    for (size_t i = 0; i < plain.out.size(); ++i)
+        REQUIRE_THAT (none.out[i], WithinAbs (plain.out[i], 1e-7));
+}

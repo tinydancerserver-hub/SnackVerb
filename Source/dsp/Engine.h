@@ -4,13 +4,16 @@
 // needs JUCE and lives in the plug-in layer):
 //
 //   in -> ReverbCore (pre-delay, flavour tank) -> low/high cut -> tone cuts -> width
-//      -> duck / swell -> equal-power mix with dry -> output gain
+//      -> duck / swell / pulse -> equal-power mix with dry -> output gain
+//
+// Pulse dips the level and/or lowers the High Cut (its Tone target).
 //
 // In Reverse mode the processor supplies the wet signal itself (the reversed
 // convolution) and the dry signal delayed by the reverse window; everything
 // after the tank still runs here.
 
 #include "Dynamics.h"
+#include "Pulse.h"
 #include "ReverbCore.h"
 
 #include <vector>
@@ -49,6 +52,7 @@ struct EngineSettings
     float duck = 0.0f;         // 0..1
     ShapeMode shape = ShapeMode::off;
     float shapeSeconds = 0.5f; // swell rise time (and reverse window, handled outside)
+    PulseSettings pulse;
 
     bool operator== (const EngineSettings&) const = default;
 };
@@ -59,6 +63,12 @@ public:
     void prepare (float sampleRate, int maxBlockSize);
     void reset() noexcept;
     void setSettings (const EngineSettings& s) noexcept;
+
+    // Pulse's clock, before each process() call: the song position (in
+    // quarter notes) of the first output sample while the host plays, or
+    // std::nullopt to free-run; and the tempo in quarter notes per second.
+    void setClock (std::optional<double> quarters, double quartersPerSecond) noexcept { pulse.setClock (quarters, quartersPerSecond); }
+    const Pulse& getPulse() const noexcept { return pulse; }
     const EngineSettings& getSettings() const noexcept { return settings; }
 
     // In-place stereo processing. If externalWet is given (Reverse mode), it
@@ -104,6 +114,9 @@ private:
     LinearSmoother dryGain, wetGain, widthSmoother, outGain;
     Swell swell;
     Ducker ducker;
+    Pulse pulse;
+    float toneDip = 0.0f, appliedToneDip = 0.0f; // Pulse's Tone target, as a dip 0..1
+    static constexpr float pulseToneOctaves = 5.0f; // High Cut drop at full depth
 
     int filterCounter = 0;
     long long silentSamples = 0;

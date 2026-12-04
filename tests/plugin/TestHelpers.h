@@ -26,12 +26,15 @@ class TestPlayHead final : public juce::AudioPlayHead
 public:
     double bpm = 120.0;
     bool playing = false;
+    std::optional<double> ppq; // song position in quarter notes, if the host gives one
 
     juce::Optional<PositionInfo> getPosition() const override
     {
         PositionInfo info;
         info.setBpm (bpm);
         info.setIsPlaying (playing);
+        if (ppq)
+            info.setPpqPosition (*ppq);
         return info;
     }
 };

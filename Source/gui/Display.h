@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Theme.h"
+#include "Widgets.h"
 #include "plugin/PluginProcessor.h"
 
 #include <juce_dsp/juce_dsp.h>
@@ -21,6 +22,11 @@ namespace sv::gui
 // (width) and double-click (on/off). A faint dotted line shows roughly how
 // Bass and Treble tilt the tail.
 //
+// PULSE: one cycle of Pulse's shape over the beat grid (at least a bar),
+// with a dot that follows the song position. Drag the red dip point up and
+// down for Depth and sideways for Offset; the rest of Pulse's controls sit
+// in a row underneath.
+//
 // A wet level meter runs down the right edge. The display repaints at 30 Hz
 // while something is happening, drops to 10 Hz after two quiet seconds, and
 // stops when the editor is hidden.
@@ -30,7 +36,8 @@ public:
     enum class Mode
     {
         decay,
-        eq
+        eq,
+        pulse
     };
 
     // Everything that can be dragged.
@@ -44,7 +51,8 @@ public:
         highCut,
         cut1,
         cut2,
-        cut3
+        cut3,
+        pulseDip
     };
 
     explicit Display (SnackVerbProcessor& processor);
@@ -124,6 +132,14 @@ private:
     void drawCurves (juce::Graphics&, const View&, const Axis&) const;
     void drawDecayHandles (juce::Graphics&, const View&) const;
     void drawEq (juce::Graphics&, const View&) const;
+    void drawPulse (juce::Graphics&, const View&) const;
+    // Pulse view: the window shown (quarter notes when synced, cycles when
+    // not) and its mapping to pixels.
+    double pulseWindow (const dsp::PulseSettings&) const;
+    float pulseX (const dsp::PulseSettings&, double position) const;
+    double pulseXToPosition (const dsp::PulseSettings&, float x) const;
+    float pulseGain (const dsp::PulseSettings&, double position) const;
+    void updatePulseControls();
     void drawMeter (juce::Graphics&, juce::Rectangle<float> area) const;
     void drawHeader (juce::Graphics&, juce::Rectangle<float> area, const View&) const;
     juce::String describe (Target, const View&) const;
@@ -134,7 +150,13 @@ private:
     juce::uint32 lastActivityMs = 0;
 
     Mode mode = Mode::decay;
-    juce::TextButton decayButton { "DECAY" }, eqButton { "EQ" };
+    juce::TextButton decayButton { "DECAY" }, eqButton { "EQ" }, pulseButton { "PULSE" };
+
+    // Pulse's controls, shown in the PULSE view.
+    ToggleChip pulseOn, pulseSync;
+    ChoiceBox pulseRate, pulseFeel, pulseShape, pulseTarget;
+    juce::Slider pulseHz { juce::Slider::LinearBar, juce::Slider::TextBoxLeft };
+    APVTS::SliderAttachment pulseHzAttachment;
 
     Target hover = Target::none, dragging = Target::none;
     juce::Point<float> dragPos, lastMouse;
@@ -151,6 +173,6 @@ private:
     std::array<float, 4096> pullBuffer {};
     float meterDb = -90.0f;
 
-    juce::Rectangle<float> plotArea, meterArea, headerArea;
+    juce::Rectangle<float> plotArea, meterArea, headerArea, pulseArea, pulseControls;
 };
 } // namespace sv::gui

@@ -36,6 +36,7 @@ rings out under the new one.
 | Bass / Treble | How fast the lows and highs die away compared with the mids. |
 | Low Cut / High Cut | Filters on the reverb only, never on the dry signal. |
 | Cuts 1–3 | Up to three narrow cuts on the reverb, set in the display's EQ view: e.g. take out 220 Hz mud without thinning the rest. |
+| Pulse | Dips the reverb in time with the song, for tension and release. Set in the display's PULSE view (see below). |
 | Modulation | Gentle movement in the tail. It stops long tails sounding metallic. |
 | Diffusion | Smooth wash (high) or audible separate echoes (low). |
 | Width | 0 % is mono, 100 % normal and 200 % extra wide. |
@@ -50,8 +51,8 @@ the corner.
 
 ### The display
 
-Switch it between two views with **DECAY** and **EQ** (top right). Hold
-Shift while dragging for fine control in either.
+Switch it between three views with **DECAY**, **EQ** and **PULSE** (top
+right). Hold Shift while dragging for fine control in any of them.
 
 - **DECAY** shows how the reverb fades in each band. Drag the lines to set
   the pre-delay (blue), the decay (the white dot) and, with Swell or Reverse
@@ -63,6 +64,21 @@ Shift while dragging for fine control in either.
   it to make the cut narrower or wider, and double-click to switch it on or
   off. The faint dotted line is roughly how Bass and Treble tilt the tail's
   tone; it moves with those knobs.
+- **PULSE** dips the reverb (never the dry signal) in time with the song.
+  The line is one cycle over the beat grid, and the moving dot is where the
+  song is now. Drag the red point up or down for how deep it dips, and
+  sideways to move the dip off the beat. Under it:
+  - **ON** and **SYNC**. With Sync on, the rate is a note length from 1/16
+    to 4 bars, straight, dotted or triplet, and the dips land on the grid
+    (they follow your DAW's song position, also in Reverse). With Sync off,
+    it's a free rate in Hz.
+  - **Shape**: Sine and Triangle swing smoothly, Pump dips at once and
+    recovers slowly, Square gates, and Ramp sinks into the beat.
+  - **Target**: Level (quieter), Tone (darker: it lowers the High Cut) or
+    Both.
+
+  Try automating the depth up through a build, then switch Pulse off on the
+  drop so the whole tail blooms back.
 
 ### Swell
 
@@ -96,7 +112,7 @@ live monitoring.
 
 ## Presets
 
-SnackVerb comes with 19 factory presets. Use the arrows to step through them,
+SnackVerb comes with 21 factory presets. Use the arrows to step through them,
 or click the name to search and browse. **Save** stores your own presets in:
 
 - Windows: `Documents\SnackVerb\Presets`

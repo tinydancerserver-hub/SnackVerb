@@ -33,4 +33,13 @@
   <Param id="cut3Freq" value="3200"/>
   <Param id="cut3Depth" value="-12"/>
   <Param id="cut3Q" value="2"/>
+  <Param id="pulseOn" value="0"/>
+  <Param id="pulseSync" value="1"/>
+  <Param id="pulseRate" value="2"/>
+  <Param id="pulseFeel" value="0"/>
+  <Param id="pulseHz" value="2"/>
+  <Param id="pulseDepth" value="70"/>
+  <Param id="pulseShape" value="2"/>
+  <Param id="pulseOffset" value="0"/>
+  <Param id="pulseTarget" value="0"/>
 </SnackVerbPreset>
