@@ -1,8 +1,10 @@
 name: Build
 
+# Pull requests are built through the pull_request trigger; pushes build only
+# main and version tags, so a PR branch isn't built twice.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
