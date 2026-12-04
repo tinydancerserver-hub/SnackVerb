@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: SnackVerb version
-      description: Right-click the SnackVerb window: the version is at the bottom of the menu.
+      description: "Right-click the SnackVerb window: the version is at the bottom of the menu."
       placeholder: "1.2.0"
     validations:
       required: true
