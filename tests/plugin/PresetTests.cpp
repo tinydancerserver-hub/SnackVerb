@@ -3,6 +3,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 using namespace sv;
+using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 
 namespace
@@ -42,7 +43,9 @@ TEST_CASE ("Factory presets load and set every parameter", "[presets]")
         for (const auto& [id, value] : preset.values)
         {
             INFO (id);
-            CHECK_THAT (test::getParam (p, id), WithinRel (value, 1.0e-3f));
+            // Relative tolerance, plus an absolute one for values at zero: the
+            // round trip through the 0-1 range isn't bit-exact on every platform.
+            CHECK_THAT (test::getParam (p, id), WithinRel (value, 1.0e-3f) || WithinAbs (value, 1.0e-4f));
         }
     }
 }
