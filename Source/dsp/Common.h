@@ -7,12 +7,17 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <numbers>
 
 namespace sv::dsp
 {
 inline constexpr float pi = std::numbers::pi_v<float>;
 inline constexpr float twoPi = 2.0f * pi;
+
+// Bit-exact comparison, for detecting that a value changed or a ramp has
+// reached its target (not for comparing results of arithmetic).
+inline bool exactlyEqual (float a, float b) noexcept { return std::equal_to<float>{}(a, b); }
 
 inline float dbToGain (float db) noexcept { return std::pow (10.0f, db * 0.05f); }
 inline float gainToDb (float g) noexcept { return 20.0f * std::log10 (std::max (g, 1.0e-12f)); }
@@ -59,7 +64,7 @@ public:
 
     void setTarget (float newTarget) noexcept
     {
-        if (newTarget == target)
+        if (exactlyEqual (newTarget, target))
             return;
         target = newTarget;
         countdown = rampLength;
@@ -115,7 +120,7 @@ public:
     }
 
     float get() const noexcept { return value; }
-    bool settled() const noexcept { return value == target; }
+    bool settled() const noexcept { return exactlyEqual (value, target); }
 
 private:
     float value = 0.0f, target = 0.0f, coeff = 0.0f;

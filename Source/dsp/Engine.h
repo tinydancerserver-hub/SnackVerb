@@ -35,6 +35,8 @@ struct EngineSettings
     float duck = 0.0f;         // 0..1
     ShapeMode shape = ShapeMode::off;
     float shapeSeconds = 0.5f; // swell rise time (and reverse window, handled outside)
+
+    bool operator== (const EngineSettings&) const = default;
 };
 
 class Engine

@@ -90,8 +90,9 @@ public:
 
     void setControls (const Controls& c) noexcept
     {
-        if (c.sizeScale != controls.sizeScale || c.rt60 != controls.rt60 || c.bassMultiplier != controls.bassMultiplier
-            || c.trebleMultiplier != controls.trebleMultiplier || c.freeze != controls.freeze)
+        if (! exactlyEqual (c.sizeScale, controls.sizeScale) || ! exactlyEqual (c.rt60, controls.rt60)
+            || ! exactlyEqual (c.bassMultiplier, controls.bassMultiplier)
+            || ! exactlyEqual (c.trebleMultiplier, controls.trebleMultiplier) || c.freeze != controls.freeze)
             dirty = true;
         controls = c;
         sizeSmoother.setTarget (c.sizeScale);
@@ -108,7 +109,7 @@ public:
         const float scale = sizeSmoother.getCurrent();
         const float frz = freezeSmoother.getCurrent();
         const float m = modSmoother.getCurrent();
-        if (! dirty && scale == computedScale && frz == computedFreeze && m == computedMod)
+        if (! dirty && exactlyEqual (scale, computedScale) && exactlyEqual (frz, computedFreeze) && exactlyEqual (m, computedMod))
             return;
 
         dirty = false;
