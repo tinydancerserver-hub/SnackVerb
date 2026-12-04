@@ -1,9 +1,10 @@
 # SnackVerb
 
 A reverb plug-in with five flavours, a swell that blooms after every hit, and
-a true reverse reverb that rises into the sound. VST3, AU and Standalone for
-Windows and macOS (VST3 and Standalone on Linux). Ableton Live is the main
-target, but any host that supports those formats works.
+a true reverse reverb that rises into the sound. VST3 and Standalone for
+Windows (64-bit). Ableton Live is the main target, but any VST3 host works.
+Windows is the only platform that's built, tested and released; the code
+still builds on macOS and Linux from source, untested.
 
 ![SnackVerb](Assets/snackpack-logo.png)
 
@@ -104,7 +105,7 @@ browser to add one.
 
 ## Installing
 
-Download the installer for your system from the
+Download `SnackVerb-<version>-Windows-x64-Setup.exe` from the
 [latest release](../../releases/latest).
 
 ### Windows
@@ -116,18 +117,8 @@ In Ableton Live: *Options → Preferences → Plug-ins*, turn on **Use VST3
 Plug-in System Folders**, then **Rescan**. SnackVerb appears under
 *Plug-ins → VST3 → The Snack Pack*.
 
-### macOS (Apple silicon and Intel, macOS 11 or later)
-
-Run `SnackVerb-<version>-macOS.pkg`. It installs the AU to
-`/Library/Audio/Plug-Ins/Components`, the VST3 to
-`/Library/Audio/Plug-Ins/VST3` and the app to `/Applications`.
-
-These builds aren't signed or notarised yet, so macOS will warn that the
-package is from an unidentified developer. Open it with right-click → **Open**,
-or go to *System Settings → Privacy & Security* and click **Open Anyway**.
-
-In Ableton Live, turn on **Use Audio Units** and/or **Use VST3 Plug-in System
-Folders** under *Settings → Plug-ins*, then **Rescan**.
+There's no macOS or Linux installer. You can build those from source (below),
+but they aren't tested.
 
 ## Building from source
 
@@ -143,10 +134,10 @@ ctest --test-dir build -C Release --output-on-failure
 - **Windows:** Visual Studio 2022. To build the installer, run
   [Inno Setup](https://jrsoftware.org/isinfo.php) on
   `installer/windows/SnackVerb.iss` with `/DBuildDir=<your build folder>`.
-- **macOS:** Xcode 15 or newer. Use `-G Xcode` if you like. A universal
+- **macOS** (not built in CI or tested): Xcode 15 or newer. Use `-G Xcode` if you like. A universal
   (arm64 + x86_64) binary is built by default. `installer/macos/build-pkg.sh`
   makes the `.pkg`.
-- **Linux:** install JUCE's dependencies first, for example on Debian or Ubuntu:
+- **Linux** (not built in CI or tested): install JUCE's dependencies first, for example on Debian or Ubuntu:
   `sudo apt install libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libgl1-mesa-dev`
 
 CMake options:

@@ -4,17 +4,16 @@ Ideas and to-dos for after 1.0. Add your own planning notes to this folder.
 
 ## Release and distribution
 
-- [ ] **Sign and notarise the macOS builds.** This needs an Apple Developer
-      account ($99/year), a "Developer ID Application" certificate for the
-      plug-ins and a "Developer ID Installer" certificate for the `.pkg`.
-      Then add `codesign` / `notarytool` steps to `.github/workflows/build.yml`,
-      with the certificates stored as GitHub secrets. That removes the
-      Gatekeeper warning.
 - [ ] **Sign the Windows installer** (optional; stops the SmartScreen warning).
 - [x] **Licence:** AGPLv3 (see `LICENSE`), which also covers using JUCE for
       free. Anyone who gets an installer must be able to get the source:
       make the repo public, or send the source along with it.
-- [ ] Publish tagged releases (`v1.0.0`, ...) from CI, with the installers attached.
+- [ ] Publish tagged releases (`v1.0.0`, ...) from CI, with the installer attached.
+- **Windows only for now** (decided 2026-12-04): CI builds, tests and packages
+  only Windows. The macOS and Linux code paths and `installer/macos` are kept
+  but not built or tested. Bringing macOS back means re-adding its CI job
+  (see git history of `.github/workflows/build.yml`), then signing and
+  notarising (an Apple Developer account, $99/year).
 
 ## Sound and features
 
@@ -40,7 +39,7 @@ Ideas and to-dos for after 1.0. Add your own planning notes to this folder.
 
 - [ ] A sanitizer (ASan/UBSan) job in CI. The build machine doesn't have
       enough memory to run one locally.
-- [ ] Measure CPU per flavour on Apple silicon and older Windows machines
+- [ ] Measure CPU per flavour on older Windows machines
       (`SnackVerbBenchmark`).
 - [ ] Automated screenshots of the editor in CI, for the README.
 

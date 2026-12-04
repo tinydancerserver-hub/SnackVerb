@@ -1,5 +1,7 @@
 name: Build
 
+# Windows only: the plug-in is built, tested, validated with pluginval and
+# packaged on Windows. (macOS and Linux still build from source; see README.)
 # Pull requests are built through the pull_request trigger; pushes build only
 # main and version tags, so a PR branch isn't built twice.
 on:
@@ -87,104 +89,12 @@ jobs:
           path: pluginval-logs
           if-no-files-found: ignore
 
-  macos:
-    name: macOS (universal)
-    runs-on: macos-15
-    # A normal run takes 15-20 minutes. Fail a stuck one (e.g. a hung
-    # package install) instead of letting it run for GitHub's 6-hour default.
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Cache dependency sources
-        uses: actions/cache@v4
-        with:
-          path: build/_deps/*-src
-          key: deps-macos-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
-
-      - name: Configure
-        run: cmake -S . -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
-
-      - name: Build
-        run: cmake --build build --config ${{ env.BUILD_TYPE }} --parallel -- -quiet
-
-      - name: Tests
-        run: ctest --test-dir build -C ${{ env.BUILD_TYPE }} --output-on-failure --timeout 600
-
-      - name: CPU benchmark (informational)
-        continue-on-error: true
-        run: build/tests/SnackVerbBenchmark_artefacts/${{ env.BUILD_TYPE }}/SnackVerbBenchmark 10
-
-      - name: Install plug-ins for validation
-        run: |
-          mkdir -p ~/Library/Audio/Plug-Ins/Components ~/Library/Audio/Plug-Ins/VST3
-          cp -R "build/SnackVerb_artefacts/${{ env.BUILD_TYPE }}/AU/SnackVerb.component" ~/Library/Audio/Plug-Ins/Components/
-          cp -R "build/SnackVerb_artefacts/${{ env.BUILD_TYPE }}/VST3/SnackVerb.vst3" ~/Library/Audio/Plug-Ins/VST3/
-          killall -9 AudioComponentRegistrar || true
-
-      - name: auval
-        run: auval -strict -v aufx SnV2 Snck
-
-      - name: pluginval
-        run: |
-          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_macOS.zip"
-          unzip -q pluginval.zip
-          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --output-dir pluginval-logs \
-            --validate ~/Library/Audio/Plug-Ins/VST3/SnackVerb.vst3
-          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 10 --validate-in-process --output-dir pluginval-logs \
-            --validate ~/Library/Audio/Plug-Ins/Components/SnackVerb.component
-
-      - name: Installer (.pkg)
-        run: installer/macos/build-pkg.sh "build/SnackVerb_artefacts/${{ env.BUILD_TYPE }}" "$(cat build/VERSION)"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SnackVerb-macOS-Installer
-          path: installer/macos/Output/*.pkg
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pluginval-logs-macos
-          path: pluginval-logs
-          if-no-files-found: ignore
-
-  linux:
-    name: Linux (tests + pluginval)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install JUCE dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build libasound2-dev libfreetype-dev libfontconfig1-dev \
-            libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libgl1-mesa-dev xvfb
-
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
-
-      - name: Build
-        run: cmake --build build --parallel
-
-      - name: Tests
-        run: xvfb-run -a ctest --test-dir build --output-on-failure --timeout 600
-
-      - name: pluginval
-        run: |
-          curl -sSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/${PLUGINVAL_VERSION}/pluginval_Linux.zip"
-          unzip -q pluginval.zip
-          xvfb-run -a ./pluginval --strictness-level 10 --validate-in-process --output-dir pluginval-logs \
-            --validate build/SnackVerb_artefacts/${BUILD_TYPE}/VST3/SnackVerb.vst3
-
   # Pushing a version tag (e.g. v1.0.0) publishes a GitHub Release with both
-  # installers attached, as a plain public download page.
+  # installer attached, as a plain public download page.
   release:
     name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos, linux]
+    needs: [windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -200,4 +110,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SnackVerb ${GITHUB_REF_NAME#v}" --notes "Download **SnackVerb-*-Windows-x64-Setup.exe** for Windows or **SnackVerb-*-macOS.pkg** for macOS (Apple silicon and Intel). The macOS installer isn't notarised yet: right-click it and choose Open the first time."
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "SnackVerb ${GITHUB_REF_NAME#v}" --notes "Download **SnackVerb-*-Windows-x64-Setup.exe** and run it. SnackVerb is built for Windows (64-bit) only."
