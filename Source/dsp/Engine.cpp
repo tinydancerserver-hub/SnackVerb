@@ -34,6 +34,7 @@ void Engine::prepare (float newSampleRate, int maxBlockSize)
 
     swell.prepare (sampleRate);
     ducker.prepare (sampleRate);
+    pulse.prepare (sampleRate);
 
     setSettings (settings);
     reset();
@@ -51,6 +52,8 @@ void Engine::reset() noexcept
             f.clear();
     swell.clear();
     ducker.clear();
+    pulse.clear();
+    toneDip = appliedToneDip = 0.0f;
 
     const float m = std::clamp (settings.mix, 0.0f, 1.0f);
     dryGain.snap (std::cos (m * 0.5f * pi));
@@ -85,6 +88,7 @@ void Engine::setSettings (const EngineSettings& s) noexcept
     highCutSmoother.setTarget (std::log2 (std::clamp (s.highCutHz, 200.0f, 22000.0f)));
     setCutTargets();
     swell.setTime (s.shapeSeconds);
+    pulse.setSettings (s.pulse);
 
     // Any change that should be heard leaves idle mode straight away.
     if (s.core.freeze)
@@ -129,11 +133,13 @@ void Engine::updateFilters (bool snap) noexcept
             f.set (hz, q, db, sampleRate);
     }
 
-    if (! snap && lowCutSmoother.settled() && highCutSmoother.settled())
+    const bool toneMoved = ! exactlyEqual (toneDip, appliedToneDip);
+    if (! snap && lowCutSmoother.settled() && highCutSmoother.settled() && ! toneMoved)
         return;
+    appliedToneDip = toneDip;
     const float lo = snap ? lowCutSmoother.get() : lowCutSmoother.next();
-    const float hi = snap ? highCutSmoother.get() : highCutSmoother.next();
-    const float loHz = std::exp2 (lo), hiHz = std::exp2 (hi);
+    const float hi = (snap ? highCutSmoother.get() : highCutSmoother.next()) - pulseToneOctaves * toneDip;
+    const float loHz = std::exp2 (lo), hiHz = std::max (40.0f, std::exp2 (hi));
     for (auto& f : lowCut)
         f.set (loHz, 0.7071f, sampleRate);
     for (auto& f : highCut)
@@ -199,6 +205,8 @@ void Engine::process (float* left, float* right, int numSamples, const float* ex
 
     const bool useSwell = settings.shape == ShapeMode::swell;
     const float duckAmount = settings.duck;
+    const bool pulseLevel = settings.pulse.target != PulseTarget::tone;
+    const bool pulseTone = settings.pulse.target != PulseTarget::level;
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -227,6 +235,10 @@ void Engine::process (float* left, float* right, int numSamples, const float* ex
         float g = ducker.process (dryMono, duckAmount);
         if (useSwell)
             g *= swell.process (dryMono);
+        const float d = pulse.next();
+        if (pulseLevel)
+            g *= 1.0f - d;
+        toneDip = pulseTone ? d : 0.0f;
 
         l *= g;
         r *= g;

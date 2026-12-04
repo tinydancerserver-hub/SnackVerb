@@ -14,6 +14,17 @@ merge, then push the tag `v<version>` from `main`. CI checks that the tag
 matches `CMakeLists.txt`, builds the Windows installer and publishes a GitHub
 release with that version's notes from this file.
 
+## [1.2.0] - not released yet
+
+### Added
+- **Pulse**: dips the reverb in time with the song, for tension and release
+  (#9). Set it in the display's new **PULSE** view: drag the dip for depth
+  and offset; pick the rate (1/16 to 4 bars, straight, dotted or triplet, or
+  free in Hz), the shape (Sine, Triangle, Pump, Square, Ramp) and the target
+  (Level, Tone or Both). The dips follow the DAW's song position, also in
+  Reverse. Off by default, so existing sessions and presets sound the same.
+- Two factory presets that use it: **Pumping Pad** and **Offbeat Room**.
+
 ## [1.1.0] - not released yet
 
 ### Added

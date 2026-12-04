@@ -54,6 +54,12 @@ TEST_CASE ("processBlock never allocates", "[realtime]")
     test::setParam (p, params::id::shape, float (shape));
     test::setParam (p, params::id::flavour, float (flavour));
     test::setParam (p, params::id::duck, 40.0f);
+    test::setParam (p, params::id::pulseOn, 1.0f);
+    test::setParam (p, params::id::pulseTarget, 2.0f); // Both: level and the High Cut
+    test::TestPlayHead head;
+    head.playing = true;
+    head.ppq = 0.0;
+    p.setPlayHead (&head);
     p.prepareToPlay (48000.0, 256);
     if (shape == 2)
         REQUIRE (test::waitForReverse (p, 256));
@@ -75,6 +81,9 @@ TEST_CASE ("processBlock never allocates", "[realtime]")
             test::setParam (p, params::id::decay, 8.0f);
         if (b == 300 && shape != 2)
             test::setParam (p, params::id::freeze, 1.0f);
+        if (b == 350)
+            test::setParam (p, params::id::pulseShape, 3.0f);
+        head.ppq = *head.ppq + 256.0 / 48000.0 * 2.0;
 
         counting = true;
         allocations = 0;
