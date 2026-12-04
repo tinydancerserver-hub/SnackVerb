@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SnackVerbPreset name="Big Drum Room" category="Drums" version="1">
+  <Param id="flavour" value="2"/>
+  <Param id="mix" value="25"/>
+  <Param id="size" value="75"/>
+  <Param id="decay" value="1.1"/>
+  <Param id="predelay" value="5"/>
+  <Param id="predelaySync" value="0"/>
+  <Param id="predelayNote" value="3"/>
+  <Param id="bass" value="1.2"/>
+  <Param id="treble" value="0.65"/>
+  <Param id="lowCut" value="60"/>
+  <Param id="highCut" value="14000"/>
+  <Param id="modulation" value="15"/>
+  <Param id="diffusion" value="75"/>
+  <Param id="width" value="100"/>
+  <Param id="duck" value="0"/>
+  <Param id="freeze" value="0"/>
+  <Param id="shape" value="0"/>
+  <Param id="shapeSync" value="1"/>
+  <Param id="shapeNote" value="2"/>
+  <Param id="shapeTime" value="500"/>
+  <Param id="output" value="0"/>
+</SnackVerbPreset>

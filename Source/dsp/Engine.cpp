@@ -1,0 +1,182 @@
+#include "Engine.h"
+
+namespace sv::dsp
+{
+namespace
+{
+constexpr float silenceThreshold = 1.0e-5f; // -100 dBFS
+constexpr int filterUpdateInterval = 32;    // samples between cutoff updates
+} // namespace
+
+void Engine::prepare (float newSampleRate, int maxBlockSize)
+{
+    sampleRate = newSampleRate;
+    maxBlock = std::max (1, maxBlockSize);
+    wetL.assign (size_t (maxBlock), 0.0f);
+    wetR.assign (size_t (maxBlock), 0.0f);
+
+    core.prepare (sampleRate, maxBlock);
+
+    const float updateRate = sampleRate / float (filterUpdateInterval);
+    lowCutSmoother.reset (updateRate, 0.03f);
+    highCutSmoother.reset (updateRate, 0.03f);
+
+    dryGain.reset (sampleRate, 0.03f);
+    wetGain.reset (sampleRate, 0.03f);
+    widthSmoother.reset (sampleRate, 0.03f);
+    outGain.reset (sampleRate, 0.03f);
+
+    swell.prepare (sampleRate);
+    ducker.prepare (sampleRate);
+
+    setSettings (settings);
+    reset();
+}
+
+void Engine::reset() noexcept
+{
+    core.reset();
+    for (auto& f : lowCut)
+        f.clear();
+    for (auto& f : highCut)
+        f.clear();
+    swell.clear();
+    ducker.clear();
+
+    const float m = std::clamp (settings.mix, 0.0f, 1.0f);
+    dryGain.snap (std::cos (m * 0.5f * pi));
+    wetGain.snap (std::sin (m * 0.5f * pi));
+    widthSmoother.snap (settings.width);
+    outGain.snap (dbToGain (settings.outputDb));
+    lowCutSmoother.snap (std::log2 (settings.lowCutHz));
+    highCutSmoother.snap (std::log2 (settings.highCutHz));
+    updateFilters (true);
+    silentSamples = 0;
+    idle = false;
+}
+
+void Engine::setSettings (const EngineSettings& s) noexcept
+{
+    settings = s;
+    core.setSettings (s.core);
+
+    const float m = std::clamp (s.mix, 0.0f, 1.0f);
+    dryGain.setTarget (std::cos (m * 0.5f * pi));
+    wetGain.setTarget (std::sin (m * 0.5f * pi));
+    widthSmoother.setTarget (std::clamp (s.width, 0.0f, 2.0f));
+    outGain.setTarget (dbToGain (s.outputDb));
+    lowCutSmoother.setTarget (std::log2 (std::clamp (s.lowCutHz, 10.0f, 20000.0f)));
+    highCutSmoother.setTarget (std::log2 (std::clamp (s.highCutHz, 200.0f, 22000.0f)));
+    swell.setTime (s.shapeSeconds);
+
+    // Any change that should be heard leaves idle mode straight away.
+    if (s.core.freeze)
+        idle = false;
+}
+
+void Engine::updateFilters (bool snap) noexcept
+{
+    if (! snap && lowCutSmoother.settled() && highCutSmoother.settled())
+        return;
+    const float lo = snap ? lowCutSmoother.get() : lowCutSmoother.next();
+    const float hi = snap ? highCutSmoother.get() : highCutSmoother.next();
+    const float loHz = std::exp2 (lo), hiHz = std::exp2 (hi);
+    for (auto& f : lowCut)
+        f.set (loHz, 0.7071f, sampleRate);
+    for (auto& f : highCut)
+        f.set (hiHz, 0.7071f, sampleRate);
+}
+
+float Engine::tailSeconds() const noexcept
+{
+    if (settings.core.freeze)
+        return 1.0e6f;
+    const auto& c = settings.core;
+    const float longest = c.rt60 * std::max ({ 1.0f, c.bassMultiplier, c.trebleMultiplier });
+    // -60 dB below the input plus 40 dB more headroom down to -100 dBFS.
+    return c.preDelaySeconds + longest * (100.0f / 60.0f) + 0.2f;
+}
+
+void Engine::process (float* left, float* right, int numSamples, const float* externalWetL, const float* externalWetR) noexcept
+{
+    // Larger blocks than prepared for are processed in chunks.
+    if (numSamples > maxBlock)
+    {
+        for (int start = 0; start < numSamples; start += maxBlock)
+        {
+            const int n = std::min (maxBlock, numSamples - start);
+            process (left + start, right + start, n,
+                     externalWetL ? externalWetL + start : nullptr, externalWetR ? externalWetR + start : nullptr);
+        }
+        return;
+    }
+
+    // Idle detection: once the input has been silent for longer than the
+    // tail, the reverb output is below -100 dBFS and the core can be skipped.
+    float inPeak = 0.0f;
+    for (int i = 0; i < numSamples; ++i)
+        inPeak = std::max ({ inPeak, std::abs (left[i]), std::abs (right[i]) });
+
+    if (inPeak > silenceThreshold || settings.core.freeze || externalWetL != nullptr)
+    {
+        silentSamples = 0;
+        idle = false;
+    }
+    else
+    {
+        silentSamples += numSamples;
+        if (! idle && float (silentSamples) > tailSeconds() * sampleRate)
+            idle = true;
+    }
+
+    if (externalWetL != nullptr)
+    {
+        std::copy (externalWetL, externalWetL + numSamples, wetL.data());
+        std::copy (externalWetR, externalWetR + numSamples, wetR.data());
+    }
+    else if (idle)
+    {
+        std::fill (wetL.begin(), wetL.begin() + numSamples, 0.0f);
+        std::fill (wetR.begin(), wetR.begin() + numSamples, 0.0f);
+    }
+    else
+    {
+        core.process (left, right, wetL.data(), wetR.data(), numSamples);
+    }
+
+    const bool useSwell = settings.shape == ShapeMode::swell;
+    const float duckAmount = settings.duck;
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        if (++filterCounter >= filterUpdateInterval)
+        {
+            filterCounter = 0;
+            updateFilters (false);
+        }
+
+        float l = wetL[size_t (i)], r = wetR[size_t (i)];
+        l = highCut[0].lowpass (lowCut[0].highpass (l));
+        r = highCut[1].lowpass (lowCut[1].highpass (r));
+
+        const float w = widthSmoother.next();
+        const float mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
+        l = mid + side;
+        r = mid - side;
+
+        const float dryMono = 0.5f * (left[i] + right[i]);
+        float g = ducker.process (dryMono, duckAmount);
+        if (useSwell)
+            g *= swell.process (dryMono);
+
+        l *= g;
+        r *= g;
+        wetL[size_t (i)] = l;
+        wetR[size_t (i)] = r;
+
+        const float dg = dryGain.next(), wg = wetGain.next(), og = outGain.next();
+        left[i] = (left[i] * dg + l * wg) * og;
+        right[i] = (right[i] * dg + r * wg) * og;
+    }
+}
+} // namespace sv::dsp

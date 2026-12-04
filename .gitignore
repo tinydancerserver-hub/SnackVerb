@@ -1,0 +1,8 @@
+build/
+cmake-build-*/
+installer/windows/Output/
+installer/macos/Output/
+.vs/
+.vscode/
+.idea/
+.DS_Store

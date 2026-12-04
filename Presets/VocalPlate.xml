@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SnackVerbPreset name="Vocal Plate" category="Vocals" version="1">
+  <Param id="flavour" value="0"/>
+  <Param id="mix" value="22"/>
+  <Param id="size" value="45"/>
+  <Param id="decay" value="1.8"/>
+  <Param id="predelay" value="30"/>
+  <Param id="predelaySync" value="0"/>
+  <Param id="predelayNote" value="3"/>
+  <Param id="bass" value="0.9"/>
+  <Param id="treble" value="0.7"/>
+  <Param id="lowCut" value="150"/>
+  <Param id="highCut" value="12000"/>
+  <Param id="modulation" value="20"/>
+  <Param id="diffusion" value="80"/>
+  <Param id="width" value="100"/>
+  <Param id="duck" value="0"/>
+  <Param id="freeze" value="0"/>
+  <Param id="shape" value="0"/>
+  <Param id="shapeSync" value="1"/>
+  <Param id="shapeNote" value="2"/>
+  <Param id="shapeTime" value="500"/>
+  <Param id="output" value="0"/>
+</SnackVerbPreset>
