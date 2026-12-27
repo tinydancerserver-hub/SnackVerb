@@ -54,6 +54,26 @@ TEST_CASE ("The logo links to the Snack Pack website", "[editor]")
     p.editorBeingDeleted (editor.get());
 }
 
+TEST_CASE ("The right-click menu has the version and the website", "[editor]")
+{
+    SnackVerbProcessor p;
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditorAndMakeActive());
+    const auto menu = dynamic_cast<SnackVerbEditor&> (*editor).createZoomMenu();
+    bool version = false, website = false;
+    int zooms = 0;
+    for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+    {
+        const auto& item = it.getItem();
+        version = version || item.text.contains (SNACKVERB_VERSION);
+        website = website || (item.itemID == SnackVerbEditor::websiteItemId && item.isEnabled && item.text.contains ("www.snackpackdjs.com"));
+        zooms += item.itemID >= 75 ? 1 : 0;
+    }
+    CHECK (version);
+    CHECK (website);
+    CHECK (zooms == 5);
+    p.editorBeingDeleted (editor.get());
+}
+
 TEST_CASE ("The display doesn't run its timer while hidden", "[editor][cpu]")
 {
     SnackVerbProcessor p;
