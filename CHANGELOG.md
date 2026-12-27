@@ -18,6 +18,7 @@ release with that version's notes from this file.
 
 ### Added
 - Click the Snack Pack logo to open [www.snackpackdjs.com](https://www.snackpackdjs.com).
+  The link is in the right-click menu too, under the version.
 
 ## [1.2.0] - 2026-12-04
 

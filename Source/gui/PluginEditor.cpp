@@ -212,7 +212,7 @@ void SnackVerbEditor::closePresetBrowser()
     presetBar->refresh();
 }
 
-void SnackVerbEditor::showZoomMenu()
+juce::PopupMenu SnackVerbEditor::createZoomMenu() const
 {
     juce::PopupMenu menu;
     menu.addSectionHeader ("Size");
@@ -220,8 +220,18 @@ void SnackVerbEditor::showZoomMenu()
         menu.addItem (percent, juce::String (percent) + " %", true, juce::roundToInt (scale * 100.0f) == percent);
     menu.addSeparator();
     menu.addItem (1, "SnackVerb " SNACKVERB_VERSION " by The Snack Pack", false, false);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&content), [safe = juce::Component::SafePointer (this)] (int result) {
-        if (safe != nullptr && result >= 75)
+    menu.addItem (websiteItemId, "Visit www.snackpackdjs.com");
+    return menu;
+}
+
+void SnackVerbEditor::showZoomMenu()
+{
+    createZoomMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&content), [safe = juce::Component::SafePointer (this)] (int result) {
+        if (safe == nullptr)
+            return;
+        if (result == websiteItemId)
+            safe->logo.getURL().launchInDefaultBrowser();
+        else if (result >= 75)
             safe->setScale (float (result) / 100.0f);
     });
 }

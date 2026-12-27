@@ -28,6 +28,8 @@ public:
     gui::PresetBrowser* getPresetBrowser() { return browser.get(); }
     juce::Component& getContent() { return content; }
     juce::HyperlinkButton& getLogo() { return logo; }
+    static constexpr int websiteItemId = 2;
+    juce::PopupMenu createZoomMenu() const;
 
 private:
     class Content final : public juce::Component
