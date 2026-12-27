@@ -38,6 +38,22 @@ TEST_CASE ("Editor zoom is saved with the session", "[editor][state]")
     CHECK (q.getEditorScale() == 1.25f);
 }
 
+TEST_CASE ("The logo links to the Snack Pack website", "[editor]")
+{
+    SnackVerbProcessor p;
+    std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditorAndMakeActive());
+    auto& e = dynamic_cast<SnackVerbEditor&> (*editor);
+    auto& logo = e.getLogo();
+    CHECK (logo.getURL().toString (true) == "https://www.snackpackdjs.com");
+    // It's on top where the logo is drawn, and stays clear of the name.
+    CHECK (e.getContent().getComponentAt (55, 38) == &logo);
+    CHECK (e.getContent().getComponentAt (120, 38) == &e.getContent());
+    // The DAW's space bar must not open the website.
+    CHECK_FALSE (logo.getWantsKeyboardFocus());
+    CHECK_FALSE (logo.getMouseClickGrabsKeyboardFocus());
+    p.editorBeingDeleted (editor.get());
+}
+
 TEST_CASE ("The display doesn't run its timer while hidden", "[editor][cpu]")
 {
     SnackVerbProcessor p;

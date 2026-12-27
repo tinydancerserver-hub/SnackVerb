@@ -27,6 +27,7 @@ public:
     void openPresetBrowser();
     gui::PresetBrowser* getPresetBrowser() { return browser.get(); }
     juce::Component& getContent() { return content; }
+    juce::HyperlinkButton& getLogo() { return logo; }
 
 private:
     class Content final : public juce::Component
@@ -40,6 +41,22 @@ private:
         SnackVerbEditor& owner;
     };
 
+    // The header logo: a link to the Snack Pack website. Right-clicks still
+    // open the zoom menu, like everywhere else on the background.
+    class LogoLink final : public juce::HyperlinkButton
+    {
+    public:
+        explicit LogoLink (SnackVerbEditor&);
+        void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+    private:
+        SnackVerbEditor& owner;
+        juce::Image image;
+    };
+
     void timerCallback() override;
     void layout();
     void showZoomMenu();
@@ -49,7 +66,7 @@ private:
     gui::SnackLookAndFeel lnf;
     Content content { *this };
     juce::TooltipWindow tooltips { this, 600 };
-    juce::Image logo;
+    LogoLink logo { *this };
     float scale = 1.0f;
 
     std::unique_ptr<gui::PresetBar> presetBar;

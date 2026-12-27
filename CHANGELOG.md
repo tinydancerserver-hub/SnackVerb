@@ -14,6 +14,11 @@ merge, then push the tag `v<version>` from `main`. CI checks that the tag
 matches `CMakeLists.txt`, builds the Windows installer and publishes a GitHub
 release with that version's notes from this file.
 
+## [1.3.0] - Unreleased
+
+### Added
+- Click the Snack Pack logo to open [www.snackpackdjs.com](https://www.snackpackdjs.com).
+
 ## [1.2.0] - 2026-12-04
 
 The first public release. It also includes 1.1.0 and 1.0.0, which weren't
