@@ -15,7 +15,7 @@ SnackVerbEditor::SnackVerbEditor (SnackVerbProcessor& p) : AudioProcessorEditor 
     tooltips.setLookAndFeel (&lnf);
     addAndMakeVisible (content);
 
-    logo = juce::ImageCache::getFromMemory (SnackVerbData::snackpacklogo_png, SnackVerbData::snackpacklogo_pngSize);
+    content.addAndMakeVisible (logo);
 
     auto& s = p.getState();
     auto knob = [&] (const char* paramId, const char* label, const char* tip) {
@@ -105,6 +105,7 @@ void SnackVerbEditor::resized()
 void SnackVerbEditor::layout()
 {
     using R = juce::Rectangle<int>;
+    logo.setBounds (12, 4, 86, 68);
     presetBar->setBounds (330, 21, 554, 34);
     flavours->setBounds (16, 78, 868, 66);
     display->setBounds (16, 152, 572, 226);
@@ -238,14 +239,7 @@ void SnackVerbEditor::Content::paint (juce::Graphics& g)
     for (int y = 0; y < getHeight(); y += 3)
         g.drawHorizontalLine (y, 0.0f, r.getWidth());
 
-    // Header: logo and name. drawImage() takes its opacity from the current
-    // colour, so reset it after the faint texture lines above.
-    if (owner.logo.isValid())
-    {
-        g.setOpacity (1.0f);
-        const auto area = juce::Rectangle<float> (12.0f, 4.0f, 86.0f, 68.0f);
-        g.drawImage (owner.logo, area, juce::RectanglePlacement::centred);
-    }
+    // Header: the name, beside the logo.
     g.setColour (white);
     g.setFont (gui::Fonts::title (34.0f));
     g.drawText ("SNACKVERB", juce::Rectangle<float> (106.0f, 16.0f, 220.0f, 42.0f), juce::Justification::centredLeft);
@@ -257,5 +251,45 @@ void SnackVerbEditor::Content::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
         owner.showZoomMenu();
+}
+
+//==============================================================================
+SnackVerbEditor::LogoLink::LogoLink (SnackVerbEditor& e)
+    : HyperlinkButton ("The Snack Pack", juce::URL ("https://www.snackpackdjs.com")),
+      owner (e),
+      image (juce::ImageCache::getFromMemory (SnackVerbData::snackpacklogo_png, SnackVerbData::snackpacklogo_pngSize))
+{
+    setTooltip ("Visit www.snackpackdjs.com");
+    // Never take the keyboard: the DAW's space bar must not open the website.
+    setWantsKeyboardFocus (false);
+    setMouseClickGrabsKeyboardFocus (false);
+}
+
+void SnackVerbEditor::LogoLink::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    // drawImage() takes its opacity from the current colour.
+    g.setOpacity (down ? 0.7f : highlighted ? 0.85f : 1.0f);
+    g.drawImage (image, getLocalBounds().toFloat(), juce::RectanglePlacement::centred);
+}
+
+// A juce::Button clicks with any mouse button, so keep right-clicks from it.
+void SnackVerbEditor::LogoLink::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+        owner.showZoomMenu();
+    else
+        HyperlinkButton::mouseDown (e);
+}
+
+void SnackVerbEditor::LogoLink::mouseDrag (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        HyperlinkButton::mouseDrag (e);
+}
+
+void SnackVerbEditor::LogoLink::mouseUp (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu())
+        HyperlinkButton::mouseUp (e);
 }
 } // namespace sv
